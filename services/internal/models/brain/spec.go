@@ -296,6 +296,9 @@ func (s Spec) CheckShape() string {
 	if s.Entity.Time == "" {
 		return "the table has no time column, so CEAP cannot split the rows by time; a column label needs one"
 	}
+	if len(s.Entity.Key) == 0 {
+		return "the data block names no key column, so CEAP cannot tell which rows belong to one unit; a column label needs one"
+	}
 	for _, c := range s.columns() {
 		if !columnName.MatchString(c) {
 			return fmt.Sprintf("%q is not a column name: a column name starts with a letter or _ and holds letters, digits, _ or spaces", c)

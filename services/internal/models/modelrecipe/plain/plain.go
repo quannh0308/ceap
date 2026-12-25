@@ -267,6 +267,9 @@ func Failure(s string) string {
 	if S3Denied(s) {
 		return DeniedWords("")
 	}
+	if RawError(s) {
+		return UnexpectedWords("", RawField(s))
+	}
 	s = errorKind.ReplaceAllString(strings.TrimSpace(s), "")
 	s = blankName.ReplaceAllString(s, "a $1 with no name")
 	if s == "" {
@@ -277,6 +280,39 @@ func Failure(s string) string {
 
 // s3Denied is an S3 access denial as Spark, the AWS SDKs and the Glue job report it.
 var s3Denied = regexp.MustCompile(`(?i)(access ?denied.*(service: ?(amazon )?s3|s3a?://|status code: 403)|(service: ?(amazon )?s3|s3a?://).*access ?denied|s3:\s*accessdenied)`)
+
+// rawError is an error a job raised that no CEAP code worded: a Python built-in error, a traceback, a Java or Spark
+// exception by its qualified name, or a ValueError the Python runtime itself words. A ValueError CEAP's own jobs raise
+// carries words written for the owner, so it is not one.
+// shortcut: the ValueError texts are the runtime's common ones; add a text here when another reaches a run.
+var rawError = regexp.MustCompile(`(?:\b(?:IndexError|TypeError|KeyError|AttributeError|ZeroDivisionError|NameError|AssertionError|UnboundLocalError|RecursionError|OverflowError|ImportError|ModuleNotFoundError|StopIteration|NotImplementedError|MemoryError)\b|Traceback \(most recent call last\)|(?:[a-z_][a-z0-9_]*\.)+[A-Z][A-Za-z0-9]*(?:Exception|Error)\b|py4j\.|An error occurred while calling o[0-9]+\.|ValueError:\s*(?:invalid literal|could not convert|too many values|not enough values|math domain))`)
+
+var rawKey = regexp.MustCompile(`KeyError:\s*'([^']+)'`)
+
+// RawError says whether a job's failure is raw error text rather than words CEAP wrote.
+func RawError(s string) bool { return rawError.MatchString(strings.TrimSpace(s)) }
+
+// RawField is the setting or column a raw error names, when it names one (a KeyError's key), or "".
+func RawField(s string) string {
+	if m := rawKey.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// UnexpectedWords is a raw job error in words: the step that stopped, the setting or column it was reading when known,
+// and where the raw text is kept. The raw text itself is never shown.
+func UnexpectedWords(step, field string) string {
+	who := "A step"
+	if step != "" {
+		who = "The " + step + " step"
+	}
+	what := ""
+	if field != "" {
+		what = " while it read " + field
+	}
+	return who + " stopped on an error CEAP did not expect" + what + ", so the run failed. This is CEAP's problem, not a mistake in the recipe; the error text is kept in the run's logs for the stage owner."
+}
 
 // S3Denied says whether a job's failure is an S3 access denial, whatever layer reported it.
 func S3Denied(s string) bool { return s3Denied.MatchString(s) }

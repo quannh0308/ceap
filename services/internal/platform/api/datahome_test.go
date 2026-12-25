@@ -57,7 +57,7 @@ func pcol(name, typ string, distinct, rows, nulls int64) dataset.ColumnProfile {
 }
 
 func pdate(name string, rows, nulls int64) dataset.ColumnProfile {
-	c := pcol(name, "string", rows, rows, nulls)
+	c := pcol(name, "timestamp", rows, rows, nulls)
 	c.Min, c.Max = ptrTo("2016-09-04 21:15:19"), ptrTo("2018-10-17 17:30:18")
 	return c
 }

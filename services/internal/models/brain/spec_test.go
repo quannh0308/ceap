@@ -264,6 +264,7 @@ func TestCheckShapeIsTheTrainJobsSpecCheckInWords(t *testing.T) {
 	}
 	cases := map[string]Spec{"no time column": {Label: base.Label, Entity: SpecEntity{Key: []string{"id"}}},
 		"is not a column name": {Label: base.Label, Entity: base.Entity, Numbers: []string{"a;b"}},
+		"names no key column":  {Label: base.Label, Entity: SpecEntity{Time: "at"}},
 		"leakage column x":     {Label: base.Label, Entity: base.Entity, Distinct: []string{"x"}, Leakage: []string{"x"}}}
 	for want, s := range cases {
 		if got := s.CheckShape(); !strings.Contains(got, want) {

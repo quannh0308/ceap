@@ -185,8 +185,7 @@ func TestALineTooDenseForAnOwnerIsCutToWhatFits(t *testing.T) {
 func TestFailureDropsTheExceptionClassOfAJobError(t *testing.T) {
 	for raw, want := range map[string]string{
 		"ValueError: the outcome churn names no time column, so its examples cannot be built": "The outcome churn names no time column, so its examples cannot be built",
-		"permanent: pyspark.errors.AnalysisException: table not found":                        "Table not found",
-		"permanent: the table has no rows":                                                    "The table has no rows",
+		"permanent: the table has no rows": "The table has no rows",
 	} {
 		if got := plain.Failure(raw); got != want {
 			t.Errorf("%q read %q", raw, got)
@@ -213,5 +212,27 @@ func TestAnS3AccessDenialReadsAsAnAccessProblemNeverAsSparkText(t *testing.T) {
 	}
 	if got := plain.DeniedWords("fin_loan version 1, which the target step reads"); !strings.HasPrefix(got, "CEAP could not read fin_loan version 1, which the target step reads: access") {
 		t.Fatal(got)
+	}
+}
+
+func TestARawJobErrorNeverReachesTheOwner(t *testing.T) {
+	for raw, field := range map[string]string{
+		"IndexError: list index out of range":          "",
+		"TypeError: 'NoneType' object is not iterable": "",
+		"KeyError: 'plan_tier'":                        "plan_tier",
+		"permanent: pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN] x": "",
+		"Traceback (most recent call last):\n  File \"job.py\", line 3":                          "",
+		"ValueError: invalid literal for int() with base 10: 'abc'":                              "",
+	} {
+		got := plain.Failure(raw)
+		if !strings.HasPrefix(got, "A step stopped on an error CEAP did not expect") || strings.Contains(got, "Error") || strings.Contains(got, "NoneType") {
+			t.Errorf("%q read %q", raw, got)
+		}
+		if field != "" && !strings.Contains(got, "while it read "+field) {
+			t.Errorf("%q does not name %s: %q", raw, field, got)
+		}
+	}
+	if got := plain.Failure("ValueError: the train window has 27 positives and 381 negatives; it needs 500 of each"); got != "The train window has 27 positives and 381 negatives; it needs 500 of each" {
+		t.Fatalf("a ValueError CEAP worded lost its words: %q", got)
 	}
 }

@@ -338,7 +338,7 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 	if saving {
 		stored = mr.SavedContracts(r, stored)
 	}
-	problems := append(mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx))...)
+	problems := slices.Concat(mr.ColumnProblems(r, columnTypes(f)), mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx)))
 	if len(problems) > 0 || r.Purpose != mr.PurposeClassify {
 		return problems
 	}
@@ -352,6 +352,21 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 		}
 	}
 	return problems
+}
+
+// columnTypes answers a column's type from the family's profile, for the save's column checks.
+func columnTypes(f home.Family) mr.ColumnTypes {
+	return func(table, column string) (string, bool) {
+		t := f.Table(table)
+		if t.Dataset == "" {
+			return "", false
+		}
+		if column == "" {
+			return "", true
+		}
+		c, ok := t.Column(column)
+		return c.Type, ok
+	}
 }
 
 // currentVersions answers each table's current data version from the dataset store, the record the run's data block

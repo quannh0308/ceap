@@ -227,8 +227,8 @@ var (
 
 // Feature is one model input of a recipe: its column and the kind of value it holds, read from the profile.
 type Feature struct {
-	Column    string `json:"column"`
-	InputKind string `json:"inputKind"`
+	Column    string `json:"column" col:"any,need"`
+	InputKind string `json:"inputKind" col:"-"`
 }
 
 // Features are the recipe's declared inputs; a recipe that declares none has tabular inputs only.

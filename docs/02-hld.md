@@ -1813,6 +1813,17 @@ Lane Q fills this.
   the recipe compiles (the data block), and a column outcome names a time column and real column names, with no
   leakage column as a feature (`brain.Spec.CheckShape`, the same checks the frozen Glue target step makes in
   `check_spec`). The save adds that a column outcome's columns are in its table (`brain.Spec.Check`).
+- **Columns and required settings, from the settings types.** Every field of every block's settings type carries a
+  `col` tag that says how the save checks it: `key`, `time`, `number` or `any` for a field that names columns, `rule`
+  or `group` for columns checked by their rule checks, `nested` for a struct or list whose own fields are tagged, `-`
+  for a field that names no column, and `need` for a required field. `modelrecipe.ColumnProblems` walks the decoded
+  settings at any depth and checks each named column against the family's profile: it is in its table (the block's
+  `table` setting, else the recipe's) and has the type its role needs (a `time` is a date or time column, a `number`
+  is a number column), and each `need` field is set, naming the field (`blocks.filter.settings.rules[0].rule: is
+  required`). `TestEverySettingABlockReadsHasAColumnRole` fails when a settings field has no `col` tag, so a new block
+  field cannot skip the check. A column label must also name a key column (`brain.Spec.CheckShape`). A code block's
+  settings are its app's, and a table the profile does not know (a derived table) is left to the run. Shortcut: a
+  key is checked to exist, not to be unique, since the jobs group rows by it.
 - **Pinned data versions.** `modelrecipe.Pins` lists each data version a block reads by number: the data block's table
   and its plan's tables, the target's label table and a custom outcome's table. `PinProblems` refuses a pin that is not
   the table's current data version, as the dataset store records it (`DATASET#<table>` `VERSION#`, the record the data
@@ -1835,6 +1846,13 @@ Lane Q fills this.
   <table> version <n>, which the <block> step reads: access to it in S3 was denied. This is an access problem on this
   stage, not a problem with the recipe ...". The runner names the failed step and its pinned tables (`runner/flow.go`,
   `deniedData`); `plain.Failure` words an older stored run the same way, without the table.
+- **Raw job errors.** A failure whose text is raw error text, not words CEAP wrote (a Python built-in error such as
+  `IndexError` or `TypeError`, a traceback, a Java or Spark exception by its qualified name, a ValueError the Python
+  runtime words), reads "The <step> step stopped on an error CEAP did not expect[ while it read <field>], so the run
+  failed. This is CEAP's problem, not a mistake in the recipe; the error text is kept in the run's logs for the stage
+  owner." The runner writes the raw text to its log (`recipe run failed on a raw error`) and stores the words;
+  `plain.Failure` words an older stored run the same way. A ValueError a CEAP job raises with words for the owner keeps
+  those words.
 - **Words.** A job error's exception class (`ValueError:`, `pyspark...AnalysisException:`) is dropped by
   `plain.Failure`. The Glue job itself is not changed (the Glue path is frozen); a recipe run never reaches its spec
   check with a bad shape, since the start check refuses it first.

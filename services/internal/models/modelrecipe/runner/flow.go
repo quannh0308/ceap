@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -37,8 +38,12 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 	state, words := mr.RunPassed, ""
 	if req.State == mr.RunFailed {
 		state, words = mr.RunFailed, errorWords(req.Error)
-		if plain.S3Denied(words) {
+		switch {
+		case plain.S3Denied(words):
 			words = plain.DeniedWords(r.deniedData(ctx, req.Input))
+		case plain.RawError(words):
+			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "error", words)
+			words = plain.UnexpectedWords(r.failedBlock(ctx, req.Input), plain.RawField(words))
 		}
 	}
 	if err := r.Store.FinishRun(ctx, req.Input, state, words); err != nil {
@@ -92,17 +97,7 @@ func (r *Runner) countFailure(ctx context.Context, in mr.FlowInput) error {
 
 // deniedData names the data the failed step reads: its tables and their versions, from the recipe version the run ran.
 func (r *Runner) deniedData(ctx context.Context, in mr.FlowInput) string {
-	run, err := r.Store.JoinedRun(ctx, in.RecipeID, in.Flow, in.RunID)
-	if err != nil {
-		return ""
-	}
-	block := ""
-	for _, b := range blocksOf(in) {
-		if st := run.Blocks[b].State; st != mr.RunPassed && st != KindCarried {
-			block = b
-			break
-		}
-	}
+	block := r.failedBlock(ctx, in)
 	v, err := r.Store.GetVersion(ctx, in.RecipeID, in.RecipeVersion)
 	if err != nil {
 		return ""
@@ -125,6 +120,20 @@ func (r *Runner) deniedData(ctx context.Context, in mr.FlowInput) string {
 		what += ", which the " + block + " step reads"
 	}
 	return what
+}
+
+// failedBlock is the first block of the run that did not pass, the step a failure stopped; "" when unknown.
+func (r *Runner) failedBlock(ctx context.Context, in mr.FlowInput) string {
+	run, err := r.Store.JoinedRun(ctx, in.RecipeID, in.Flow, in.RunID)
+	if err != nil {
+		return ""
+	}
+	for _, b := range blocksOf(in) {
+		if st := run.Blocks[b].State; st != mr.RunPassed && st != KindCarried {
+			return b
+		}
+	}
+	return ""
 }
 
 func errorWords(raw json.RawMessage) string {

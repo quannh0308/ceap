@@ -120,8 +120,8 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   in one step; a model version records how it was made.
 - Recipe check (built 2026-12-25): a recipe that saves also passes every check its runs make, so a run is never
   refused later for a block version that was never stored, a data version that is not its table's current one, a
-  missing time column or a column its table lacks; a stored recipe that cannot run says why in its checks, and an S3
-  access denial reads as an access problem with the data named.
+  missing time column, a column its table lacks or holds the wrong type for, or a missing required setting; a stored recipe that cannot run says why in its checks, and an S3
+  access denial reads as an access problem with the data named; no raw job error text reaches the owner.
 - Input kinds and object sets (built 2026-12-25): the profile tags each column `tabular`, `text`, `image` or `video`
   from its values and, for S3 objects, from their first bytes, and names the event-time column when one has 20 days;
   a folder of images or clips loads in place as a table, from a listing, a manifest or video segment rows, with sizes,

@@ -36,3 +36,29 @@ func TestAGlueStepDeniedS3ReadsWhichDataItCouldNotRead(t *testing.T) {
 		t.Fatalf("%q %v", run.Error, err)
 	}
 }
+
+func TestARawErrorOfAStepReadsInWordsAndNamesTheStep(t *testing.T) {
+	g := newRig(t)
+	ctx := context.Background()
+	rec := mr.Recipe{Schema: mr.Schema, RecipeID: "subs-leave", Family: "telco", Table: "subs", Purpose: mr.PurposeClassify}
+	if err := g.store.PutVersion(ctx, rec, mr.Version{Version: 1, MadeBy: "owner", MadeHow: "person"}); err != nil {
+		t.Fatal(err)
+	}
+	in := mr.FlowInput{RecipeID: rec.RecipeID, RecipeVersion: 1, Flow: mr.FlowTrain, Mode: mr.ModeRun, RunID: "r-2", Trigger: mr.TriggerManual}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []string{mr.BlockData, mr.BlockFeatures} {
+		if err := g.store.SetBlock(ctx, in, b, mr.BlockState{State: mr.RunPassed}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, _ := json.Marshal(map[string]string{"Error": "Glue.AWSGlueException", "Cause": "IndexError: list index out of range"})
+	if _, err := g.r.Handle(ctx, Request{Op: OpFinish, Input: in, Execution: "x", State: mr.RunFailed, Error: raw}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, "r-2")
+	if err != nil || !strings.HasPrefix(run.Error, "The target step stopped on an error CEAP did not expect") || strings.Contains(run.Error, "index") {
+		t.Fatalf("%q %v", run.Error, err)
+	}
+}
