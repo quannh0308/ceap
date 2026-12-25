@@ -235,10 +235,48 @@ def tiff_size(r: Ranged, head: bytes) -> tuple[int, int] | None:
 
 def heif_size(head: bytes) -> tuple[int, int] | None:
     meta = child(head, 0, len(head), "meta")
-    ispe = find_path(head, (meta[0] + 4, meta[1]), ["iprp", "ipco", "ispe"]) if meta else None
-    if not ispe:
+    body = (meta[0] + 4, meta[1]) if meta else None
+    ipco = find_path(head, body, ["iprp", "ipco"]) if body else None
+    if not body or not ipco:
         return None
-    return struct.unpack(">II", head[ispe[0] + 4 : ispe[0] + 12])
+    props = dict(enumerate(boxes(head, *ipco), start=1))
+    pitm = child(head, *body, "pitm")
+    ipma = find_path(head, body, ["iprp", "ipma"])
+    if pitm and ipma:
+        wide = head[pitm[0]] > 0
+        item = head[pitm[0] + 4 : pitm[0] + (8 if wide else 6)]
+        chosen = item_properties(head, ipma[0], int.from_bytes(item))
+    else:
+        chosen = [n for n, (kind, _, _) in props.items() if kind == "ispe"][:1]
+    return displayed_size(head, [props[n] for n in chosen if n in props])
+
+
+def displayed_size(head: bytes, props: list[tuple[str, int, int]]) -> tuple[int, int] | None:
+    size: tuple[int, int] | None = None
+    for kind, s, _ in props:
+        if kind == "ispe":
+            size = struct.unpack(">II", head[s + 4 : s + 12])
+        elif kind == "clap" and size:
+            wn, wd, hn, hd = struct.unpack(">IIII", head[s : s + 16])
+            size = (round(wn / wd), round(hn / hd)) if wd and hd else size
+        elif kind == "irot" and size and head[s] & 1:
+            size = (size[1], size[0])
+    return size
+
+
+def item_properties(head: bytes, at: int, item: int) -> list[int]:
+    version, flags = head[at], head[at + 3]
+    count, at = struct.unpack(">I", head[at + 4 : at + 8])[0], at + 8
+    for _ in range(count):
+        wide = 4 if version else 2
+        got = struct.unpack(">I" if version else ">H", head[at : at + wide])[0]
+        n, at = head[at + wide], at + wide + 1
+        step = 2 if flags & 1 else 1
+        raw = [int.from_bytes(head[at + k * step : at + (k + 1) * step]) for k in range(n)]
+        at += n * step
+        if got == item:
+            return [v & (0x7FFF if step == 2 else 0x7F) for v in raw]
+    return []
 
 
 def avi_probe(head: bytes) -> dict[str, Any]:
@@ -300,7 +338,20 @@ def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
         return {**out, "reason": f"the {name} header is cut short"}
     except Exception as e:  # noqa: BLE001 - a header that cannot be read is a skip, with the reason
         return {**out, "reason": f"cannot read the {name} header: {type(e).__name__}: {e}"[:300]}
-    return {**out, "reason": missing(found, out) or read_whole(r, found)}
+    return {
+        **out,
+        "reason": missing(found, out) or too_many_pixels(found, out) or read_whole(r, found),
+    }
+
+
+def too_many_pixels(found: kinds.Sniff, got: dict[str, Any]) -> str | None:
+    cap = int(kinds.load_settings()["wholeImagePixels"])
+    if found.kind != kinds.IMAGE or got["width"] * got["height"] <= cap:
+        return None
+    return (
+        f"it declares {got['width']} x {got['height']} pixels, over the {cap} pixel limit"
+        " for decoding an image"
+    )
 
 
 def read_whole(r: Ranged, found: kinds.Sniff) -> str | None:

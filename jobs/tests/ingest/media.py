@@ -9,6 +9,9 @@ from typing import Any
 import av.container
 from av.video.frame import VideoFrame
 from PIL import Image
+from pillow_heif import register_heif_opener  # type: ignore[import-untyped]
+
+register_heif_opener()
 
 SAVE: dict[str, tuple[str, dict[str, Any]]] = {
     "png": ("PNG", {}),
@@ -18,6 +21,7 @@ SAVE: dict[str, tuple[str, dict[str, Any]]] = {
     "webp": ("WEBP", {"quality": 80}),
     "tif": ("TIFF", {"compression": "tiff_adobe_deflate"}),
     "avif": ("AVIF", {"quality": 60}),
+    "heic": ("HEIF", {"quality": 60}),
 }
 
 
@@ -69,7 +73,7 @@ def header_end(ext: str, data: bytes) -> int:
         return 54 if ext == "bmp" else 8
     if ext == "webp":
         return 30
-    if ext == "avif" or ext in ("mp4", "mov"):
+    if ext in ("avif", "heic", "mp4", "mov"):
         return data.index(b"mdat") + 4
     return data.index(b"movi") - 8
 
@@ -84,7 +88,7 @@ def random_body(ext: str, data: bytes) -> bytes:
     if ext == "jpg":
         start = header_end(ext, data)
         return data[:start] + noise(len(data) - start - 2) + data[-2:]
-    if ext in ("mp4", "mov", "avif"):
+    if ext in ("mp4", "mov", "avif", "heic"):
         at = data.index(b"mdat") - 4
         n = struct.unpack(">I", data[at : at + 4])[0]
         return data[: at + 8] + noise(n - 8) + data[at + n :]

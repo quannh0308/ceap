@@ -9,7 +9,7 @@ import pytest
 from pyspark.sql import SparkSession
 
 from ceap_jobs.blocks.contract import validate_file
-from ceap_jobs.ingest import objects
+from ceap_jobs.ingest import objects, whole
 from ceap_jobs.ingest.objects import LoadError, image_size, parse_args, probe
 from ceap_jobs.profile import kinds
 from ceap_jobs.profile.job import main as profile_main
@@ -247,20 +247,78 @@ def avi(seconds: int, fps: int, w: int, h: int) -> bytes:
     return media.clip("avi", seconds, fps, w, h)
 
 
-IMAGE_EXTS = ["png", "jpg", "gif", "bmp", "webp", "tif", "avif"]
+IMAGE_EXTS = ["png", "jpg", "gif", "bmp", "webp", "tif", "avif", "heic"]
 WHOLE_IMAGES = [(e, media.image(e, 30, 20)) for e in IMAGE_EXTS]
 IMAGES = [(e, d, len(d) // 2) for e, d in WHOLE_IMAGES]
 IMAGES += [(e, d, len(d) - 1) for e, d in WHOLE_IMAGES]
 IMAGES += [(e, d, media.header_end(e, d)) for e, d in WHOLE_IMAGES]
 
 
-def test_a_heif_image_is_skipped_as_having_no_decoder() -> None:
+def test_a_heif_header_over_blank_data_is_skipped_in_plain_words() -> None:
     s3 = FakeS3({f"s3://{BUCKET}/a.heic": heif(30, 20)})
     got = probe(s3, f"s3://{BUCKET}/a.heic")
-    assert got["reason"] == "the file is not whole: CEAP has no decoder for HEIF images yet"
+    assert got["reason"].startswith("the file is not whole: its image data does not decode"), got
+    assert " object at 0x" not in got["reason"]
 
 
-@pytest.mark.parametrize("ext", ["png", "jpg", "gif", "tif", "avif", "mp4", "mov", "avi"])
+def heif_with_primary(w: int, h: int, clap: tuple[int, int], turn: int) -> bytes:
+    tile = box(b"ispe", b"\x00" * 4 + struct.pack(">II", 64, 64))
+    full = box(b"ispe", b"\x00" * 4 + struct.pack(">II", w, h))
+    crop = box(b"clap", struct.pack(">8I", clap[0], 1, clap[1], 1, 0, 1, 0, 1))
+    rot = box(b"irot", bytes([turn]))
+    ipma = b"\x00" * 4 + struct.pack(">IHB", 2, 1, 1) + b"\x81" + struct.pack(">HB", 2, 3)
+    ipma += bytes([0x82, 0x03, 0x04])
+    iprp = box(b"iprp", box(b"ipco", tile + full + crop + rot) + box(b"ipma", ipma))
+    pitm = box(b"pitm", b"\x00" * 4 + struct.pack(">H", 2))
+    meta = box(b"meta", b"\x00" * 4 + pitm + iprp)
+    return box(b"ftyp", b"heic" + b"\x00" * 4 + b"mif1") + meta + box(b"mdat", b"\x00" * 400)
+
+
+@pytest.mark.parametrize(
+    ("turn", "size"), [(0, (4000, 3000)), (1, (3000, 4000)), (2, (4000, 3000))]
+)
+def test_a_heif_size_is_its_primary_item_after_crop_and_turn(
+    turn: int, size: tuple[int, int]
+) -> None:
+    data = heif_with_primary(4032, 3024, (4000, 3000), turn)
+    assert objects.heif_size(data) == size
+
+
+def huge_png(w: int, h: int) -> bytes:
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    return media.image("png", 30, 20)[:8] + box_png(b"IHDR", ihdr) + box_png(b"IEND", b"")
+
+
+def box_png(kind: bytes, body: bytes) -> bytes:
+    crc = struct.pack(">I", zlib.crc32(kind + body))
+    return struct.pack(">I", len(body)) + kind + body + crc
+
+
+@pytest.mark.parametrize(
+    ("name", "data"), [("big.heic", heif(40000, 30000)), ("big.png", huge_png(40000, 30000))]
+)
+def test_an_image_declaring_too_many_pixels_never_reaches_a_decoder(
+    name: str, data: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_decode(_: bytes, fmt: str) -> str:
+        raise AssertionError(f"the {fmt} decoder ran")
+
+    monkeypatch.setattr(whole, "decode_image", no_decode)
+    got = probe(FakeS3({f"s3://{BUCKET}/{name}": data}), f"s3://{BUCKET}/{name}")
+    assert (got["width"], got["height"]) == (40000, 30000)
+    assert got["reason"] == (
+        "it declares 40000 x 30000 pixels, over the 89478485 pixel limit for decoding an image"
+    )
+
+
+@pytest.mark.parametrize("ext", ["heic", "avif"])
+def test_a_whole_heif_or_avif_photo_is_kept_with_its_size(ext: str) -> None:
+    s3 = FakeS3({f"s3://{BUCKET}/p.{ext}": media.image(ext, 640, 480)})
+    got = probe(s3, f"s3://{BUCKET}/p.{ext}")
+    assert (got["reason"], got["width"], got["height"]) == (None, 640, 480), got
+
+
+@pytest.mark.parametrize("ext", ["png", "jpg", "gif", "tif", "avif", "heic", "mp4", "mov", "avi"])
 def test_a_random_body_under_a_valid_structure_is_skipped(ext: str) -> None:
     good = (
         media.clip(ext, 2, 10, 64, 48)

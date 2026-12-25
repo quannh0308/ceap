@@ -310,11 +310,13 @@ As revision 1, with these folds:
   whole file is present and readable: its kind's facts are read (width and
   height of an image; length, frame rate, width and height of a clip) and its
   body checks out against what its header declares (end markers, checksums,
-  sizes, offsets inside the file) and decodes (every image in full with Pillow, a
+  sizes, offsets inside the file) and decodes (every image in full with Pillow,
+  HEIF/HEIC through pillow-heif, an image over `wholeImagePixels` refused before any decoder, a
   JPEG also with FFmpeg's strict mjpeg decoder; a clip's first 8 frames and 3
   spread frames with PyAV); otherwise it is skipped with the reason. Bytes
   that every decoder reads as a valid picture can be kept (raw BMP or TIFF
-  pixels, random WebP VP8 data, valid-code changes inside JPEG scan data). `profile/job.py`
+  pixels, random WebP VP8 data, valid-code changes inside JPEG scan data,
+  random bytes inside HEIF tile data). `profile/job.py`
   gets an append-only call; it is the profile job, not Glue training.
 - Lane E: video spans of at most 30 seconds go to `InvokeModel` on the
   multimodal model, longer ones to `StartAsyncInvoke` with segmentation,

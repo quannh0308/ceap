@@ -4,6 +4,7 @@
   "probeObjects": 200,
   "headBytes": 65536,
   "wholeImageBytes": 268435456,
+  "wholeImagePixels": 89478485,
   "eventTimeDays": 20,
   "uriShare": 0.95,
   "kindShare": 0.5,

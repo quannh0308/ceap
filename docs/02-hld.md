@@ -1425,25 +1425,29 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
     `width` and `height` (PNG, JPEG, GIF, BMP, WebP, TIFF, HEIF, AVIF), video `duration_seconds`,
     `frames_per_second`, `width`, `height` (MP4 and QuickTime from the `moov` box, AVI from its main header);
   - an object is kept only when the whole file is present and decodes, not just its header. First its kind's
-    facts are read (an image's width and height; a clip's length, frame rate, width and height). Then two
+    facts are read (an image's width and height; a clip's length, frame rate, width and height). Then three
     checks run in order:
+    - size: an image whose declared width x height is over 89,478,485 pixels (`wholeImagePixels`) is skipped
+      before any decoder reads it, whatever its format, so a hostile size never reaches a decoder. A HEIF or
+      AVIF size is the primary item's `ispe`, after its `clap` crop and `irot` turn, as a decoder shows it;
     - structure: PNG chunks pass their checksums up to IEND; JPEG segments reach the scan and the end marker;
       GIF blocks reach the trailer; BMP, WebP and AVI sizes equal the object size; every TIFF image directory,
       next-directory offset, tag value array and strip or tile lies inside the file; HEIF/AVIF and MP4/QuickTime
       boxes cover the file, and a sample of up to 64 MP4 chunk offsets lies inside the media data;
-    - decoding: an image is fully decoded with Pillow (every frame of a GIF); a decoder error, or a decoder
+    - decoding: an image is fully decoded with Pillow (every frame of a GIF; HEIF/HEIC through pillow-heif's
+      libheif and libde265, AVIF through Pillow's libavif); a decoder error, or a decoder
       warning about a truncated or corrupt image or a decompression bomb, means broken. libjpeg only warns on
       short or corrupt scan data and Pillow does not raise those warnings, so a JPEG is also decoded with
       FFmpeg's mjpeg decoder set to stop at the first error, and a JPEG with no scan data before its end marker
       is broken. A clip's first 8 frames, then one frame at 25%, 50% and 75% of its length, are decoded with
       PyAV (FFmpeg) set to stop at the first error; reads are 1 MB ranges, so a long clip costs a few reads.
     Images are read whole up to 256 MB (`wholeImageBytes`). A cut file, a header with no body, a body that does
-    not decode, a larger image, a HEIF image or a container CEAP cannot measure is skipped with the reason in
+    not decode, a larger image or a container CEAP cannot measure is skipped with the reason in
     words, for example "the file is not whole: its image data does not decode (mjpeg: overread 8)".
-  - limits: a valid HEIF image is skipped, as CEAP has no HEIF decoder yet; WebM, MPEG and FLV clips are skipped,
+  - limits: WebM, MPEG and FLV clips are skipped,
     as CEAP cannot measure them yet; bytes that every decoder reads as a valid picture can be kept: raw pixels in
-    a BMP or an uncompressed TIFF, random VP8 data in a WebP, and a change inside JPEG scan data that still forms
-    valid codes.
+    a BMP or an uncompressed TIFF, random VP8 data in a WebP, a change inside JPEG scan data that still forms
+    valid codes, and random bytes inside a HEIF image's tile data, which libde265 decodes without an error.
   - an object it cannot open, a span on a non-video and a span past the clip are skipped and counted, up to 20 named
     in `objects.json`; a row key (`key` plus the span) that appears twice refuses the load; a prefix it cannot list
     refuses it with the S3 error;

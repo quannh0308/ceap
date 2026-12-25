@@ -274,13 +274,16 @@ def avi(r: Reader) -> str | None:
 def plain(e: BaseException) -> str:
     text = str(e).split("; last error log: ")[-1].strip()
     text = re.sub(r"^\[Errno -?\d+\] ", "", text).replace(": '<none>'", "")
+    text = re.sub(r" <[^<>]* object at 0x[0-9a-f]+>", "", text)
     return text.replace("[", "").replace("] ", ": ").rstrip("]") or type(e).__name__
 
 
 def decode_image(data: bytes, fmt: str) -> str | None:
     from PIL import Image, ImageSequence  # noqa: PLC0415 - the decoder loads where objects are probed
+    from pillow_heif import register_heif_opener  # type: ignore[import-untyped]  # noqa: PLC0415
 
     Image.init()
+    register_heif_opener()
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", ImportWarning)
@@ -290,8 +293,6 @@ def decode_image(data: bytes, fmt: str) -> str | None:
                 for frame in ImageSequence.Iterator(im):
                     frame.load()
     except Exception as e:  # noqa: BLE001 - every decoder error or warning means a broken image
-        if fmt == "heif":
-            return "CEAP has no decoder for HEIF images yet"
         return f"its image data does not decode ({plain(e)})"
     if fmt in STRICT_SECOND:
         why = decode_video(Whole(data))
