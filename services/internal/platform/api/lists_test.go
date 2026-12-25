@@ -162,7 +162,7 @@ func TestListDatasetsNamesTheFamilyOfLinkedTables(t *testing.T) {
 
 func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
 	blobs := &memBlobs{items: map[string][]byte{}}
-	story, _ := json.Marshal(cube.Story{Statements: []cube.Statement{{Text: "Rides fell 25.9% from 2011 to 2016. These are matched rides."}}})
+	story, _ := json.Marshal(cube.Story{Format: cube.StoryFormat, Statements: []cube.Statement{{Text: "Rides fell 25.9% from 2011 to 2016. These are matched rides."}}})
 	blobs.items["STORY#trips/VERSION#000002"] = story
 	s := NewServer(config.Config{}, Deps{Home: HomeDeps{Blobs: blobs}})
 	ready := dataset.Schema{Status: dataset.SchemaConfirmed}

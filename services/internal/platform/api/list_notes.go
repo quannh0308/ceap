@@ -167,7 +167,8 @@ func (s *Server) summaryPlanned(ctx context.Context, d *dataset.Dataset, members
 	return false
 }
 
-// storyLine is the first sentence of the top statement of the version's stored story.
+// storyLine is the first sentence of the top statement of the version's stored story, told under this code's story
+// format: a story told under older rules may hold a count those rules got wrong, so the list shows none of it.
 func (s *Server) storyLine(ctx context.Context, id string, version int) (string, bool) {
 	if s.deps.Home.Blobs == nil {
 		return "", false
@@ -178,7 +179,7 @@ func (s *Server) storyLine(ctx context.Context, id string, version int) (string,
 		return "", false
 	}
 	var story cube.Story
-	if json.Unmarshal(body, &story) != nil || len(story.Statements) == 0 {
+	if json.Unmarshal(body, &story) != nil || len(story.Statements) == 0 || story.Format != cube.StoryFormat {
 		return "", false
 	}
 	return firstSentence(story.Statements[0].Text), true
