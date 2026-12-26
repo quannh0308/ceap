@@ -323,3 +323,29 @@ func TestNoOwnerMessageIsLeftWithoutASubject(t *testing.T) {
 		t.Error("an empty field gained words")
 	}
 }
+
+// TestADumpIsNeverAnOwnerLine: a JSON object or list, a Go map or struct print, or a line holding a run record's JSON
+// reads in words on every path, and the empty-message fallback is what keeps an all-raw line from reading "".
+func TestADumpIsNeverAnOwnerLine(t *testing.T) {
+	glue := `{"AllocatedCapacity":2,"Arguments":{"--plan":"{\"dataset\":\"weather\"}","--run id":"a5e044e5"},"ErrorMessage":"Command failed with exit code 1","JobRunState":"FAILED"}`
+	for _, raw := range []string{glue, "the model run stopped: " + glue, `[{"a":1}]`, "map[code:500 msg:boom]", "&{Code:500 Message:boom}",
+		"permanent: the job failed: " + glue} {
+		for _, got := range []string{plain.Failure(raw), plain.Scrub(raw), plain.Text(raw)} {
+			if got == "" || strings.ContainsAny(got[:1], "{[&(:;,.-") || strings.Contains(got, "AllocatedCapacity") || strings.Contains(got, `":`) {
+				t.Errorf("%q reached the owner as %q", raw, got)
+			}
+		}
+	}
+	for _, allRaw := range []string{"RequestId: 1A2B3C", "RequestID: X, HostID: Y", "arn:aws:iam::592791080864:role/x"} {
+		if got := plain.Scrub(allRaw); got != "the step could not finish; the stage's logs have the details" && !strings.HasPrefix(got, "an AWS resource") {
+			t.Errorf("%q scrubbed to %q, not the fallback", allRaw, got)
+		}
+	}
+	if got := plain.Scrub("RequestId: 1A2B3C"); got != "the step could not finish; the stage's logs have the details" {
+		t.Errorf("an all-raw line did not read the fallback: %q", got)
+	}
+	want := `The endpoint x replied in the wrong shape: the reply has no scores list; it must be {"scores": [{"__h": ..., "score": ...}]}`
+	if got := plain.Failure(`permanent: the endpoint x replied in the wrong shape: the reply has no scores list; it must be {"scores": [{"__h": ..., "score": ...}]}`); got != want {
+		t.Errorf("CEAP's sentence with a shape in it lost its words: %q", got)
+	}
+}

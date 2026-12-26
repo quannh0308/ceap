@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
@@ -43,5 +44,21 @@ func TestOnlyAFinderRecipeNamesAFinder(t *testing.T) {
 	}
 	if _, _, ok := finderOf(mr.Recipe{Blocks: map[string]mr.Block{mr.BlockTrain: {Settings: []byte(`{"model":"xgboost"}`)}}}); ok {
 		t.Fatal("a model recipe reads as a finder")
+	}
+}
+
+// TestAFailedFinderRunReadsInWordsNeverItsRawCause: a finder's failure is the Step Functions cause the state machine
+// stored, so it goes through the failure rule: a Glue JobRun dump reads as an unexpected error, on the run and its block.
+func TestAFailedFinderRunReadsInWordsNeverItsRawCause(t *testing.T) {
+	f := home.Family{ID: "weather"}
+	glue := `{"AllocatedCapacity":2,"Arguments":{"--plan":"{\"dataset\":\"weather\"}","--run id":"a5e044e5"},"ErrorMessage":"Command failed with exit code 1"}`
+	got := finderRecipeRun(f, findings.Changes, findings.Run{Version: 2, RunID: "r9", State: "failed", Skip: glue}, 1)
+	if got.Error == nil || !strings.HasPrefix(*got.Error, "A step stopped on an error CEAP did not expect") {
+		t.Fatalf("%v", got.Error)
+	}
+	for _, b := range got.Blocks {
+		if strings.Contains(b.Sentence, "AllocatedCapacity") || strings.HasPrefix(b.Sentence, "{") {
+			t.Fatalf("block %s reads %q", b.Block, b.Sentence)
+		}
 	}
 }

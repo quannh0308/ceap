@@ -202,6 +202,9 @@ func Scrub(s string) string {
 	if strings.TrimSpace(s) == "" {
 		return s
 	}
+	if Dump(s) {
+		return dumpWords(s)
+	}
 	for again := true; again; {
 		again = false
 		for _, m := range ownedMarks {
@@ -222,7 +225,23 @@ func Scrub(s string) string {
 	return withSubject(strings.TrimSpace(s))
 }
 
-var leadingPunct = regexp.MustCompile(`^[\s:;,.\-]+`)
+var (
+	leadingPunct = regexp.MustCompile(`^[^\p{L}\p{N}"'\x60]+`)
+	dumpStart    = regexp.MustCompile(`^\s*(?:[{\[]|map\[|&\{|\(\*?[\w.]+\)\(|[\w.]+\{\s*\w+:)`)
+	jsonKey      = regexp.MustCompile(`"[\w -]+"\s*:`)
+)
+
+// Dump says whether a line is not a sentence but data: a JSON object or list, a Go map or struct print, or a line
+// with four or more JSON keys in it. A dump is raw, whatever it holds.
+func Dump(s string) bool {
+	return dumpStart.MatchString(s) || len(jsonKey.FindAllStringIndex(s, 4)) >= 4
+}
+
+// dumpWords is a dump in words by the kind of error it holds, so data never reaches the owner as a line.
+func dumpWords(s string) string {
+	w := sdkWords(s)
+	return strings.ToUpper(w[:1]) + w[1:]
+}
 
 // withSubject keeps a plain subject on a scrubbed line: what the scrub left is never empty and never opens on
 // punctuation, so a line whose subject was all raw text still says something whole.
