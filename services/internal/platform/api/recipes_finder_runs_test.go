@@ -57,8 +57,8 @@ func TestAFailedFinderRunReadsInWordsNeverItsRawCause(t *testing.T) {
 		t.Fatalf("%v", got.Error)
 	}
 	for _, b := range got.Blocks {
-		if strings.Contains(b.Sentence, "AllocatedCapacity") || strings.HasPrefix(b.Sentence, "{") {
-			t.Fatalf("block %s reads %q", b.Block, b.Sentence)
+		if b.Sentence != nil && (strings.Contains(*b.Sentence, "AllocatedCapacity") || strings.HasPrefix(*b.Sentence, "{")) {
+			t.Fatalf("block %s reads %q", b.Block, *b.Sentence)
 		}
 	}
 }
