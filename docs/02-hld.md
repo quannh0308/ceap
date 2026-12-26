@@ -1789,7 +1789,7 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   tried again after 30 minutes. In service: scaling 1 to the smaller of 4 and the quota left, by invocations per
   instance; older configs, models and alarms deleted. No live model or no online serving: the endpoint, its scaling
   target, configs, models and alarms are deleted and its reservation settled at the hours used. Each check also
-  lists every config, model and alarm whose name starts `ceap-<stage>-` and that has a `ceap:recipe` tag, and, for
+  lists, reading every page, every config, model and alarm whose name starts `ceap-<stage>-` and that has a `ceap:recipe` tag, and, for
   each tagged recipe with no live model, deletes all of them by name, whatever the rest of the name (a tagged
   resource without the prefix is left alone); then it deregisters scaling targets of endpoints that are
   gone. The move hook runs even when the move record or the champion read copy fails to write; the API then answers
