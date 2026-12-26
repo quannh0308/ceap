@@ -512,8 +512,7 @@ func TestAFailedListStopsNoOtherPartOfAClear(t *testing.T) {
 		g.aws.configs[n], g.aws.models[n], g.aws.tags[n] = "v1", true, "gone"
 	}
 	g.aws.alarms["ceap-dev-gone-v1-errors"], g.aws.tags["ceap-dev-gone-v1-errors"] = true, "gone"
-	tagged := []Tagged{{KindConfig, "ceap-dev-gone-v1-aaaaaa"}, {KindConfig, "ceap-dev-gone-by-hand"}, {KindModel, "ceap-dev-gone-by-hand"},
-		{KindAlarm, "ceap-dev-gone-v1-errors"}}
+	tagged := []Tagged{{KindConfig, "ceap-dev-gone-v1-aaaaaa"}, {KindConfig, "ceap-dev-gone-by-hand"}, {KindModel, "ceap-dev-gone-by-hand"}}
 	g.recipes.live.Champion = mr.ModelRef{}
 	g.aws.failOp = "ListModels"
 	_, err := g.s.Clear(context.Background(), "gone", tagged)
@@ -521,12 +520,15 @@ func TestAFailedListStopsNoOtherPartOfAClear(t *testing.T) {
 		t.Fatalf("the failed list must be returned, got %v", err)
 	}
 	if len(g.aws.configs) != 0 || len(g.aws.alarms) != 0 || g.aws.models["ceap-dev-gone-by-hand"] {
-		t.Fatalf("every other part of the clear must still run: configs %v alarms %v models %v", g.aws.configs, g.aws.alarms, g.aws.models)
+		t.Fatalf("every other part of the clear must still run, the endpoint's own alarm too: configs %v alarms %v models %v",
+			g.aws.configs, g.aws.alarms, g.aws.models)
 	}
 	g.aws.failOp = "DeleteEndpointConfig"
-	g.aws.configs["ceap-dev-gone-v2-bbbbbb"], g.aws.alarms["ceap-dev-gone-v2-latency"] = "v2", true
-	_, err = g.s.Clear(context.Background(), "gone", []Tagged{{KindConfig, "ceap-dev-gone-v2-bbbbbb"}, {KindAlarm, "ceap-dev-gone-v2-latency"}})
-	if err == nil || len(g.aws.alarms) != 0 {
-		t.Fatalf("a failed config delete must not keep the alarm: err %v alarms %v", err, g.aws.alarms)
+	g.aws.configs["ceap-dev-gone-by-hand-2"], g.aws.alarms["ceap-dev-gone-odd-alarm"] = "v2", true
+	g.aws.models["ceap-dev-gone-odd-model"] = true
+	_, err = g.s.Clear(context.Background(), "gone", []Tagged{{KindConfig, "ceap-dev-gone-by-hand-2"}, {KindModel, "ceap-dev-gone-odd-model"},
+		{KindAlarm, "ceap-dev-gone-odd-alarm"}})
+	if err == nil || len(g.aws.alarms) != 0 || g.aws.models["ceap-dev-gone-odd-model"] {
+		t.Fatalf("a failed config delete must not keep the tagged model or alarm: err %v models %v alarms %v", err, g.aws.models, g.aws.alarms)
 	}
 }
