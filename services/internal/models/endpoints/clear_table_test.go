@@ -14,9 +14,11 @@ import (
 // A gone recipe's leftovers: configs, models and an alarm the endpoint's own names own, and one of each kind found
 // only by its tag.
 var (
-	ownConfigs = []string{"ceap-dev-gone-v1-aaaaaa", "ceap-dev-gone-v2-bbbbbb"}
-	ownModels  = []string{"ceap-dev-gone-v1-cccccc", "ceap-dev-gone-v2-dddddd"}
-	ownAlarm   = "ceap-dev-gone-v1-errors"
+	// More owned resources of each kind than any row's failures: a delete loop that stops after k failures, for any
+	// k below 4, leaves one of them out of the error.
+	ownConfigs = []string{"ceap-dev-gone-v1-aaaaaa", "ceap-dev-gone-v2-bbbbbb", "ceap-dev-gone-v3-eeeeee", "ceap-dev-gone-v4-ffffff"}
+	ownModels  = []string{"ceap-dev-gone-v1-cccccc", "ceap-dev-gone-v2-dddddd", "ceap-dev-gone-v3-111111", "ceap-dev-gone-v4-222222"}
+	ownAlarms  = []string{"ceap-dev-gone-v1-errors", "ceap-dev-gone-v1-latency", "ceap-dev-gone-v1-model-latency", "ceap-dev-gone-v2-errors"}
 	tagConfig  = "ceap-dev-gone-by-hand-c"
 	tagModel   = "ceap-dev-gone-by-hand-m"
 	tagAlarm   = "ceap-dev-gone-odd-alarm"
@@ -29,7 +31,10 @@ func leftRig() *rig {
 		g.aws.configs[ownConfigs[i]], g.aws.models[ownModels[i]] = "v1", true
 	}
 	g.aws.configs[tagConfig], g.aws.models[tagModel] = "v1", true
-	g.aws.alarms[ownAlarm], g.aws.alarms[tagAlarm] = true, true
+	for _, a := range ownAlarms {
+		g.aws.alarms[a] = true
+	}
+	g.aws.alarms[tagAlarm] = true
 	return g
 }
 
@@ -62,7 +67,8 @@ func (r clearRow) name() string {
 func clearRows() []clearRow {
 	configs := sortedOf(append(slices.Clone(ownConfigs), tagConfig))
 	models := sortedOf(append(slices.Clone(ownModels), tagModel))
-	own := map[string][]string{KindConfig: ownConfigs, KindModel: ownModels, KindAlarm: {ownAlarm}}
+	alarms := sortedOf(append(slices.Clone(ownAlarms), tagAlarm))
+	own := map[string][]string{KindConfig: ownConfigs, KindModel: ownModels, KindAlarm: ownAlarms}
 	return []clearRow{
 		{"DescribeEndpoint", 0, nil, []string{"DescribeEndpoint"}},
 		// the second DescribeEndpoint is clean's: without it clean deletes nothing, and the tagged deletes still run
@@ -71,8 +77,8 @@ func clearRows() []clearRow {
 		{"DeleteEndpointConfig", 0, map[string][]string{KindConfig: configs}, append([]string{"DeleteEndpointConfig"}, configs...)},
 		{"ListModels", 0, map[string][]string{KindModel: ownModels}, []string{"ListModels"}},
 		{"DeleteModel", 0, map[string][]string{KindModel: models}, append([]string{"DeleteModel"}, models...)},
-		{"DescribeAlarms", 0, map[string][]string{KindAlarm: {ownAlarm}}, []string{"DescribeAlarms"}},
-		{"DeleteAlarms", 0, map[string][]string{KindAlarm: sortedOf([]string{ownAlarm, tagAlarm})}, []string{"DeleteAlarms", ownAlarm, tagAlarm}},
+		{"DescribeAlarms", 0, map[string][]string{KindAlarm: ownAlarms}, []string{"DescribeAlarms"}},
+		{"DeleteAlarms", 0, map[string][]string{KindAlarm: alarms}, append([]string{"DeleteAlarms"}, alarms...)},
 	}
 }
 
@@ -198,4 +204,34 @@ func sortedOf(names []string) []string {
 	out := slices.Clone(names)
 	slices.Sort(out)
 	return out
+}
+
+// TestEveryDeleteOfAKindFailsAndEveryErrorComesBack fails each delete of one kind, every owned and tagged one, so a
+// delete loop that stops after any number of failures leaves a name out of the error.
+func TestEveryDeleteOfAKindFailsAndEveryErrorComesBack(t *testing.T) {
+	t.Run(KindConfig, func(t *testing.T) { checkEveryDeleteFails(t, KindConfig, append(slices.Clone(ownConfigs), tagConfig)) })
+	t.Run(KindModel, func(t *testing.T) { checkEveryDeleteFails(t, KindModel, append(slices.Clone(ownModels), tagModel)) })
+	t.Run(KindAlarm, func(t *testing.T) { checkEveryDeleteFails(t, KindAlarm, append(slices.Clone(ownAlarms), tagAlarm)) })
+}
+
+func checkEveryDeleteFails(t *testing.T, kind string, names []string) {
+	t.Helper()
+	g := leftRig()
+	if kind == KindAlarm {
+		g.aws.failOp = "DeleteAlarms" // alarms go in one call per part, which carries every name
+	} else {
+		g.aws.failName = strings.Join(names, ",")
+	}
+	_, err := g.s.Clear(context.Background(), "gone", leftTagged)
+	if err == nil {
+		t.Fatal("the failed deletes must be returned")
+	}
+	for _, n := range names {
+		if !strings.Contains(err.Error(), n) {
+			t.Fatalf("all %d failed %s deletes must come back; %s is missing: %v", len(names), kind, n, err)
+		}
+	}
+	if left := leftNow(g); !slices.Equal(left[kind], sortedOf(names)) {
+		t.Fatalf("%s left %v", kind, left[kind])
+	}
 }
