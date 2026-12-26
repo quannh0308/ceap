@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,7 @@ type fakeAWS struct {
 	failTags  string
 	failOp    string
 	failName  string
+	pageSize  int            // with N > 0, every list answers N items a page and a NextToken
 	fail      map[string]int // calls to fail: 0 fails every call of the op, N only its Nth call
 	count     map[string]int
 	injected  []string // every error the fake returned on purpose
@@ -90,6 +92,15 @@ func named[V any](m map[string]V, field, arnField string) []map[string]string {
 		list = append(list, map[string]string{field: n, arnField: "arn:" + n})
 	}
 	return list
+}
+
+// page answers one page of a list: from the NextToken the call carried, at most pageSize items, and the next token.
+func (f *fakeAWS) page(out any, m map[string]any, field string, list []map[string]string) error {
+	from, _ := strconv.Atoi(text(m, "NextToken"))
+	if f.pageSize <= 0 || from+f.pageSize >= len(list) {
+		return fill(out, map[string]any{field: list[min(from, len(list)):]})
+	}
+	return fill(out, map[string]any{field: list[from : from+f.pageSize], "NextToken": strconv.Itoa(from + f.pageSize)})
 }
 
 // carried names what a call is about: the config, model or endpoint it names, or the alarms it deletes.
@@ -172,11 +183,11 @@ func (f *fakeAWS) listCall(op string, m map[string]any, out any) (bool, error) {
 		}
 		return true, fill(out, map[string]any{"Endpoints": list})
 	case "ListEndpointConfigs":
-		return true, fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName", "EndpointConfigArn")})
+		return true, f.page(out, m, "EndpointConfigs", named(f.configs, "EndpointConfigName", "EndpointConfigArn"))
 	case "ListModels":
-		return true, fill(out, map[string]any{"Models": named(f.models, "ModelName", "ModelArn")})
+		return true, f.page(out, m, "Models", named(f.models, "ModelName", "ModelArn"))
 	case "DescribeAlarms":
-		return true, fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName", "AlarmArn")})
+		return true, f.page(out, m, "MetricAlarms", named(f.alarms, "AlarmName", "AlarmArn"))
 	case "ListTags", "ListTagsForResource":
 		name := strings.TrimPrefix(text(m, "ResourceArn")+text(m, "ResourceARN"), "arn:")
 		if name == f.failTags {

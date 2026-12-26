@@ -615,21 +615,21 @@ func (s *Syncer) clean(ctx context.Context, endpoint string, keep int) error {
 // inUse. Each kind is deleted whatever another kind's list or delete does; the errors are joined.
 func (s *Syncer) sweep(ctx context.Context, endpoint string, spare func(string) bool, keep, inUse int) error {
 	return errors.Join(
-		s.cleanList(ctx, endpoint, "ListEndpointConfigs", "EndpointConfigs", "EndpointConfigName", "DeleteEndpointConfig", spare),
-		s.cleanList(ctx, endpoint, "ListModels", "Models", "ModelName", "DeleteModel", spare),
+		s.cleanList(ctx, endpoint, "ListEndpointConfigs", "EndpointConfigName", "DeleteEndpointConfig", spare),
+		s.cleanList(ctx, endpoint, "ListModels", "ModelName", "DeleteModel", spare),
 		s.cleanAlarms(ctx, endpoint, keep, inUse))
 }
 
 // cleanList deletes each listed resource of the endpoint that spare does not keep, each whatever another delete does;
 // the errors are joined.
-func (s *Syncer) cleanList(ctx context.Context, endpoint, list, field, nameField, del string, spare func(string) bool) error {
-	page := map[string][]map[string]any{}
-	if err := s.SM.Call(ctx, list, map[string]any{"NameContains": listPrefix(endpoint), "MaxResults": 100}, &page); err != nil {
+func (s *Syncer) cleanList(ctx context.Context, endpoint, list, nameField, del string, spare func(string) bool) error {
+	found, err := s.listNamed(ctx, s.SM, list, map[string]any{"NameContains": listPrefix(endpoint), "MaxResults": 100})
+	if err != nil {
 		return err
 	}
 	var errs []error
-	for _, item := range page[field] {
-		name, _ := item[nameField].(string)
+	for _, r := range found {
+		name := r.name
 		if !Owns(endpoint, name) || spare(name) {
 			continue
 		}
@@ -641,24 +641,20 @@ func (s *Syncer) cleanList(ctx context.Context, endpoint, list, field, nameField
 }
 
 func (s *Syncer) cleanAlarms(ctx context.Context, endpoint string, keep, inUse int) error {
-	var found struct {
-		MetricAlarms []struct {
-			AlarmName string `json:"AlarmName"`
-		} `json:"MetricAlarms"`
-	}
-	if err := s.Alarms.Call(ctx, "DescribeAlarms", map[string]any{"AlarmNamePrefix": endpoint + "-v", "MaxRecords": 100}, &found); err != nil {
+	found, err := s.listNamed(ctx, s.Alarms, "DescribeAlarms", map[string]any{"AlarmNamePrefix": endpoint + "-v", "MaxRecords": 100})
+	if err != nil {
 		return err
 	}
 	var gone []string
-	for _, a := range found.MetricAlarms {
-		v := versionOf(a.AlarmName)
-		if !ownsAlarm(endpoint, a.AlarmName) {
+	for _, a := range found {
+		v := versionOf(a.name)
+		if !ownsAlarm(endpoint, a.name) {
 			continue
 		}
 		if (keep > 0 && v == keep) || (inUse > 0 && v == inUse) {
 			continue
 		}
-		gone = append(gone, a.AlarmName)
+		gone = append(gone, a.name)
 	}
 	if len(gone) == 0 {
 		return nil

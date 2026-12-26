@@ -102,6 +102,7 @@ func (s *Syncer) deleteTagged(ctx context.Context, tagged []Tagged) error {
 	return errors.Join(errs...)
 }
 
+// listNamed reads every page of one list of configs, models or alarms.
 func (s *Syncer) listNamed(ctx context.Context, api API, op string, in map[string]any) ([]resource, error) {
 	var out []resource
 	for {
@@ -127,22 +128,28 @@ func (s *Syncer) listNamed(ctx context.Context, api API, op string, in map[strin
 
 // recipeTagOf is the recipe a resource's tag names, or "" when CEAP did not make it for a recipe.
 func recipeTagOf(ctx context.Context, api API, op, arn string) (string, error) {
-	in := map[string]string{"ResourceArn": arn}
+	in := map[string]any{"ResourceArn": arn}
 	if op == "ListTagsForResource" {
-		in = map[string]string{"ResourceARN": arn}
+		in = map[string]any{"ResourceARN": arn}
 	}
-	var tags struct {
-		Tags []struct{ Key, Value string } `json:"Tags"`
-	}
-	if err := api.Call(ctx, op, in, &tags); err != nil {
-		return "", err
-	}
-	for _, t := range tags.Tags {
-		if t.Key == TagRecipe {
-			return t.Value, nil
+	for {
+		var tags struct {
+			Tags      []struct{ Key, Value string } `json:"Tags"`
+			NextToken string                        `json:"NextToken"`
 		}
+		if err := api.Call(ctx, op, in, &tags); err != nil {
+			return "", err
+		}
+		for _, t := range tags.Tags {
+			if t.Key == TagRecipe {
+				return t.Value, nil
+			}
+		}
+		if tags.NextToken == "" {
+			return "", nil
+		}
+		in["NextToken"] = tags.NextToken
 	}
-	return "", nil
 }
 
 // SweepScaling deregisters each scaling target of a CEAP endpoint in this stage that no longer exists, and says how

@@ -189,18 +189,25 @@ func listEndpoints(ctx context.Context, sm *smapi.Client, stage, token string) (
 
 // recipeTag is the recipe an endpoint's tag names, or "" for an endpoint CEAP did not make for a recipe.
 func recipeTag(ctx context.Context, sm *smapi.Client, arn string) (string, error) {
-	var tags struct {
-		Tags []struct{ Key, Value string } `json:"Tags"`
-	}
-	if err := sm.Call(ctx, "ListTags", map[string]string{"ResourceArn": arn}, &tags); err != nil {
-		return "", err
-	}
-	for _, t := range tags.Tags {
-		if t.Key == endpoints.TagRecipe {
-			return t.Value, nil
+	in := map[string]any{"ResourceArn": arn}
+	for {
+		var tags struct {
+			Tags      []struct{ Key, Value string } `json:"Tags"`
+			NextToken string                        `json:"NextToken"`
 		}
+		if err := sm.Call(ctx, "ListTags", in, &tags); err != nil {
+			return "", err
+		}
+		for _, t := range tags.Tags {
+			if t.Key == endpoints.TagRecipe {
+				return t.Value, nil
+			}
+		}
+		if tags.NextToken == "" {
+			return "", nil
+		}
+		in["NextToken"] = tags.NextToken
 	}
-	return "", nil
 }
 
 func cpuImage() string {
