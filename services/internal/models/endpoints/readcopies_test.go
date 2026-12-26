@@ -63,13 +63,13 @@ func copyItem(ref, version string, recipe bool) map[string]types.AttributeValue 
 
 func TestTheCheckRepairsReadCopiesAMoveFailedToWrite(t *testing.T) {
 	db := &copiesDB{items: map[string]map[string]types.AttributeValue{
-		"RECIPE#missing|LIVE":    liveItem("missing", "missing", "2"),
-		"RECIPE#stale|LIVE":      liveItem("stale", "stale-ref", "3"),
+		"RECIPE#missing|LIVE":      liveItem("missing", "missing", "2"),
+		"RECIPE#stale|LIVE":        liveItem("stale", "stale-ref", "3"),
 		"MODEL#stale-ref|CHAMPION": copyItem("stale-ref", "1", true),
-		"RECIPE#fine|LIVE":       liveItem("fine", "fine", "4"),
-		"MODEL#fine|CHAMPION":    copyItem("fine", "4", true),
-		"RECIPE#retired|LIVE":    liveItem("retired", "", "0"),
-		"MODEL#retired|CHAMPION": copyItem("retired", "5", true),
+		"RECIPE#fine|LIVE":         liveItem("fine", "fine", "4"),
+		"MODEL#fine|CHAMPION":      copyItem("fine", "4", true),
+		"RECIPE#retired|LIVE":      liveItem("retired", "", "0"),
+		"MODEL#retired|CHAMPION":   copyItem("retired", "5", true),
 		"MODEL#glue-only|CHAMPION": copyItem("glue-only", "7", false),
 	}}
 	done, err := DynamoState{DB: db, Table: "t"}.RepairReadCopies(context.Background())

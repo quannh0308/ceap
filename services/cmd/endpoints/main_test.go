@@ -45,7 +45,7 @@ func (f *fakeSyncer) Leftovers(context.Context) (map[string][]endpoints.Tagged, 
 	}
 	return out, f.leftErr
 }
-func (f *fakeSyncer) SweepScaling(context.Context) (int, error)   { return f.swept, f.sweepErr }
+func (f *fakeSyncer) SweepScaling(context.Context) (int, error) { return f.swept, f.sweepErr }
 
 type liveList []string
 
@@ -55,7 +55,9 @@ func (l liveList) RepairReadCopies(context.Context) ([]string, error) { return n
 // brokenState fails to list live recipes and records that the repair still ran.
 type brokenState struct{ repaired *bool }
 
-func (brokenState) LiveRecipes(context.Context) ([]string, error) { return nil, errors.New("scan throttled") }
+func (brokenState) LiveRecipes(context.Context) ([]string, error) {
+	return nil, errors.New("scan throttled")
+}
 func (b brokenState) RepairReadCopies(context.Context) ([]string, error) {
 	*b.repaired = true
 	return []string{"wrote the champion copy of r at version 2 (it read no copy)"}, nil

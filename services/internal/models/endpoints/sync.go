@@ -231,13 +231,7 @@ func (s *Syncer) sync(ctx context.Context, recipeID string, tagged []Tagged) (Re
 		if rec.State == "" && !leftovers {
 			return rep, nil
 		}
-		rep.Action, rep.Words = ActionNone, "no endpoint: "+w.why
-		if leftovers {
-			rep.Action, rep.Words = ActionCleaned, "deleted the configs, models and alarms left of endpoint "+name+": "+w.why
-		}
-		if err = s.clean(ctx, name, 0); err == nil && leftovers {
-			err = s.deleteTagged(ctx, tagged)
-		}
+		rep.Action, rep.Words, err = s.clearGone(ctx, name, w.why, tagged)
 	case !w.needed:
 		rep.Action, rep.Words, err = s.remove(ctx, &rec, ep, w.why)
 	case !exists:
@@ -250,6 +244,21 @@ func (s *Syncer) sync(ctx context.Context, recipeID string, tagged []Tagged) (Re
 	}
 	rec.State, rec.Words, rec.At = rep.Action, rep.Words, s.Now().UTC()
 	return rep, s.State.Put(ctx, rec)
+}
+
+// clearGone deletes what a recipe with no endpoint left: its own named configs, models and alarms, and with tagged
+// (a Clear) every resource its tag names.
+func (s *Syncer) clearGone(ctx context.Context, name, why string, tagged []Tagged) (action, words string, err error) {
+	if err := s.clean(ctx, name, 0); err != nil {
+		return "", "", err
+	}
+	if tagged == nil {
+		return ActionNone, "no endpoint: " + why, nil
+	}
+	if err := s.deleteTagged(ctx, tagged); err != nil {
+		return "", "", err
+	}
+	return ActionCleaned, "deleted the configs, models and alarms left of endpoint " + name + ": " + why, nil
 }
 
 func (s *Syncer) remove(ctx context.Context, rec *Record, ep endpointOf, why string) (action, words string, err error) {
