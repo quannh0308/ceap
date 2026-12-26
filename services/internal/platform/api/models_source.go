@@ -59,6 +59,9 @@ func (s *Server) trainedSince(ctx context.Context, d RecipeDeps, recipeID, title
 	m := slices.MaxFunc(models, func(a, b mr.Model) int { return a.Version - b.Version })
 	metric := s.championMetric(ctx, d, recipeID, m.Version)
 	if metric == "" {
+		if failure != "" {
+			return fmt.Sprintf("Its recipe %q made model %d on %s and recorded no measure for it. %s", title, m.Version, m.TrainedAt.UTC().Format("2 January 2006"), failure)
+		}
 		return ""
 	}
 	state := map[bool]string{true: "passed its check", false: "did not pass its check"}[m.Passed]
