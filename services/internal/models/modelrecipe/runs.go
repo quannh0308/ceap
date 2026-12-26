@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -115,6 +116,10 @@ type Ran struct {
 	Touches []touch.Touch `json:"touches,omitempty" dynamodbav:"touches,omitempty"`
 	// Logs are the console pages of the logs of jobs the block started, such as a failed training job's own stream.
 	Logs []LogLink `json:"logs,omitempty" dynamodbav:"logs,omitempty"`
+	// Backends are the backends the train block's candidates ran on, and Jobs their training jobs, as its output names
+	// them, so a run that kept no model still says what trained it.
+	Backends []string `json:"backends,omitempty" dynamodbav:"backends,omitempty"`
+	Jobs     []string `json:"jobs,omitempty" dynamodbav:"jobs,omitempty"`
 }
 
 // LogLink is one job's log page: what the job was, in words, and the console link to its own log stream.
@@ -138,6 +143,23 @@ func LogsOf(data map[string]any) []LogLink {
 		out = append(out, LogLink{Label: fmt.Sprintf("Logs of the %s job on %s", learner, backend), URL: url})
 	}
 	return out
+}
+
+// CandidatesRan are the distinct backends a block's candidates ran on and the names of their training jobs, in the
+// order the output lists them.
+func CandidatesRan(data map[string]any) (backends, jobs []string) {
+	found, _ := data["candidates"].([]any)
+	for _, c := range found {
+		m, _ := c.(map[string]any)
+		if b, _ := m["backend"].(string); b != "" && !slices.Contains(backends, b) {
+			backends = append(backends, b)
+		}
+		if arn, _ := m["jobArn"].(string); strings.Contains(arn, "/") {
+			_, job, _ := strings.Cut(arn, "/")
+			jobs = append(jobs, job)
+		}
+	}
+	return backends, jobs
 }
 
 // RanOf is what ran a block, empty for a record that does not say.

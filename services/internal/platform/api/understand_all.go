@@ -57,6 +57,7 @@ func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, erro
 	var errs []error
 	defer s.writeSnapshotsUntilDeadline(ctx, mains)
 	for _, id := range mains {
+		s.correctUnits(ctx, id)
 		step, err := s.understandFamily(ctx, id)
 		if err != nil {
 			errs = append(errs, err)

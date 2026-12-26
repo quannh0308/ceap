@@ -8309,6 +8309,9 @@ type RecipeSummary struct {
 	Test  *bool   `json:"test,omitempty"`
 	Title string  `json:"title"`
 	Unit  *string `json:"unit,omitempty"`
+
+	// UnitKind The kind of what the recipe picks, such as customer, card or row; a classify recipe on people predicts who
+	UnitKind *string `json:"unitKind,omitempty"`
 }
 
 // RecipeVersionInfo defines model for RecipeVersionInfo.

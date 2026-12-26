@@ -97,7 +97,7 @@ function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; ti
       <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
       <RowNotes family={family} r={r} titles={titles} />
       <dl className="recipe-row-facts">
-        <div><dt>Purpose</dt><dd>{purposeWords(r.purpose)}</dd></div>
+        <div><dt>Purpose</dt><dd>{purposeWords(r.purpose, r.unitKind)}</dd></div>
         <PickFacts r={r} />
         <div><dt>State</dt><dd>{liveWords(r)}</dd></div>
       </dl>
@@ -128,7 +128,7 @@ function ProposedList({ family, recipes, titles }: { family: string; recipes: Re
             {r.proposedWhy && <p className="muted">{r.proposedWhy}</p>}
             <RowNotes family={family} r={r} titles={titles} />
             <dl className="recipe-row-facts">
-              <div><dt>Purpose</dt><dd>{purposeWords(r.purpose)}</dd></div>
+              <div><dt>Purpose</dt><dd>{purposeWords(r.purpose, r.unitKind)}</dd></div>
               <PickFacts r={r} />
             </dl>
             <ApproveButton family={family} r={r} />

@@ -25,3 +25,12 @@ func UnitMismatch(r Recipe, units map[string][]string) string {
 	}
 	return fmt.Sprintf("The recipe calls what it picks %s, but its key %s names %s.", UnitPlural(kind), key, UnitPlural(named))
 }
+
+// UnitCorrection is the unit kind a recipe's own key names, when the stored kind no longer reads right by
+// UnitMismatch's rule: the rows of its table, or the entity the key names.
+func UnitCorrection(r Recipe, units map[string][]string) (string, bool) {
+	if UnitMismatch(r, units) == "" {
+		return "", false
+	}
+	return unitOf(r.Unit.Key), true
+}

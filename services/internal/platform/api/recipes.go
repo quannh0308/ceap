@@ -352,7 +352,8 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 	if saving {
 		stored = mr.SavedContracts(r, stored)
 	}
-	problems := slices.Concat(mr.ColumnProblems(r, columnTypes(f)), mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx)))
+	problems := slices.Concat(mr.ColumnProblems(r, columnTypes(f)), mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx)),
+		mr.ProfileProblems(r, personalProfiles(f)))
 	if reason := specProblem(r, f); reason != "" && (!strings.HasPrefix(reason, "column ") || !namesAColumn(problems)) {
 		problems = append(problems, mr.Problem{Field: "blocks.target", Reason: reason})
 	}

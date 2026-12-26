@@ -220,7 +220,13 @@ page. Each page has its own address, so you can share a link to it.
   job name. The train step is drawn on the backend that trained the
   newest run's model when that model's record names it, for example an
   Amazon SageMaker AI training job, and on the job that ran the step
-  only when no record says (since fix round AZ). CEAP's own check of
+  only when no record says (since fix round AZ). A run that kept no
+  model, such as one where no candidate passed, is drawn on the
+  backend its train step's record says its candidates ran on, with
+  their training job when there was one; candidates on two backends
+  name none. On the Recipes list, a classify recipe on people reads
+  "Predict who" and any other, such as one on the rows of a table,
+  "Predict which". CEAP's own check of
   the engineer view flags a train step drawn on another engine than
   the one its newest run trained on. On the right is every AWS resource the steps' own calls
   read or wrote, such as Amazon S3 buckets, Amazon Athena tables and

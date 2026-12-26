@@ -5024,6 +5024,7 @@ components:
         title: { type: string }
         purpose: { type: string }
         unit: { type: string }
+        unitKind: { type: string, description: "The kind of what the recipe picks, such as customer, card or row; a classify recipe on people predicts who" }
         live: { $ref: "#/components/schemas/RecipeLive" }
         championMetric: { type: string }
         lastListSize: { type: integer }

@@ -39,8 +39,8 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 	}
 	markProposed(v, row)
 	if r.Unit.Kind != "" {
-		unit := cmpText(r.Unit.Kind == mr.UnitDataset, mr.UnitDataset, s.unitNoun(ctx, f, r))
-		row.Unit = &unit
+		unit, kind := cmpText(r.Unit.Kind == mr.UnitDataset, mr.UnitDataset, s.unitNoun(ctx, f, r)), r.Unit.Kind
+		row.Unit, row.UnitKind = &unit, &kind
 	}
 	runs := s.summaryRuns(ctx, d, f, r, shown, row)
 	if row.Live != nil && row.Live.ModelVersion > 0 && row.ChampionMetric == nil {

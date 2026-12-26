@@ -31,6 +31,9 @@ func TestTheRecipeListNamesUnitChampionErrorAndListSize(t *testing.T) {
 	}
 	list, err := g.s.ListRecipes(ctx, gen.ListRecipesRequestObject{Id: "shop_orders"})
 	row := list.(gen.ListRecipes200JSONResponse).Recipes[0]
+	if err != nil || row.UnitKind == nil || *row.UnitKind != mr.UnitCustomer {
+		t.Fatalf("the row must carry its unit kind: %+v %v", row.UnitKind, err)
+	}
 	if err != nil || row.Unit == nil || *row.Unit != "customers" || row.ChampionMetric == nil || *row.ChampionMetric != "off by 18.3%" || row.LastListSize == nil || *row.LastListSize != 50 {
 		t.Fatalf("%+v %v", row, err)
 	}

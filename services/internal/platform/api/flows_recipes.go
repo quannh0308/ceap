@@ -70,8 +70,9 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 	return rf, err
 }
 
-// trainedOn is what trained the model of a recipe's newest train run, by that model's own record, so the Pipeline
-// draws the train step on the backend the run used; it is empty when the run made no model or its record does not say.
+// trainedOn is what trained a recipe's newest train run, so the Pipeline draws the train step on the backend the run
+// used: by its model's own record, else, for a run that kept no model, by its train block's record of its candidates;
+// it is empty when neither says.
 func trainedOn(ctx context.Context, d RecipeDeps, recipeID string, runs []mr.Run) pipeline.Trained {
 	var newest *mr.Run
 	for i := range runs {
@@ -80,15 +81,30 @@ func trainedOn(ctx context.Context, d RecipeDeps, recipeID string, runs []mr.Run
 			newest = r
 		}
 	}
-	if newest == nil || newest.TrainedVersion() == 0 {
+	if newest == nil {
 		return pipeline.Trained{}
 	}
-	m, err := d.Store.GetModel(ctx, recipeID, newest.TrainedVersion())
-	if err != nil || m.Backend == "" {
+	if newest.TrainedVersion() != 0 {
+		if m, err := d.Store.GetModel(ctx, recipeID, newest.TrainedVersion()); err == nil && m.Backend != "" {
+			_, job, _ := strings.Cut(m.JobArn, "/")
+			return pipeline.Trained{RunID: newest.RunID, Backend: m.Backend, Job: job}
+		}
+	}
+	return candidatesTrained(*newest)
+}
+
+// candidatesTrained is what trained a run that kept no model, by its train block's own record of its candidates: one
+// backend for all of them, and its job when there was one. Candidates on more than one backend name none.
+func candidatesTrained(run mr.Run) pipeline.Trained {
+	ran := run.Blocks[mr.BlockTrain].RanOf()
+	if len(ran.Backends) != 1 {
 		return pipeline.Trained{}
 	}
-	_, job, _ := strings.Cut(m.JobArn, "/")
-	return pipeline.Trained{RunID: newest.RunID, Backend: m.Backend, Job: job}
+	t := pipeline.Trained{RunID: run.RunID, Backend: ran.Backends[0]}
+	if len(ran.Jobs) == 1 {
+		t.Job = ran.Jobs[0]
+	}
+	return t
 }
 
 // filterRules are a recipe's filter rules by name, so a set-aside reason reads by what its rule checks.

@@ -3033,6 +3033,8 @@ export interface components {
             title: string;
             purpose: string;
             unit?: string;
+            /** @description The kind of what the recipe picks, such as customer, card or row; a classify recipe on people predicts who */
+            unitKind?: string;
             live?: components["schemas"]["RecipeLive"];
             championMetric?: string;
             lastListSize?: number;
