@@ -249,11 +249,11 @@ func (s *Syncer) sync(ctx context.Context, recipeID string, tagged []Tagged) (Re
 // clearGone deletes what a recipe with no endpoint left: its own named configs, models and alarms, and with tagged
 // (a Clear) every resource its tag names.
 func (s *Syncer) clearGone(ctx context.Context, name, why string, tagged []Tagged) (action, words string, err error) {
-	err = s.clean(ctx, name, 0)
+	cleanErr := s.clean(ctx, name, 0)
 	if tagged == nil {
-		return ActionNone, "no endpoint: " + why, err
+		return ActionNone, "no endpoint: " + why, cleanErr
 	}
-	if err = errors.Join(err, s.deleteTagged(ctx, tagged)); err != nil {
+	if err := errors.Join(cleanErr, s.deleteTagged(ctx, tagged)); err != nil {
 		return "", "", err
 	}
 	return ActionCleaned, "deleted the configs, models and alarms left of endpoint " + name + ": " + why, nil
