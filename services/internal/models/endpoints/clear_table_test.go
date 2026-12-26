@@ -2,6 +2,7 @@ package endpoints
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -45,39 +46,42 @@ func leftNow(g *rig) map[string][]string {
 
 type clearRow struct {
 	call  string
+	nth   int                 // 0 fails every call of it; N fails only its Nth call in the clear
 	left  map[string][]string // what must still be there, by kind; a kind not named must be empty; nil keeps all
-	inErr []string            // what the returned error must carry
+	inErr []string            // what the returned error must carry, beyond each injected error
+}
+
+func (r clearRow) name() string {
+	if r.nth == 0 {
+		return r.call
+	}
+	return fmt.Sprintf("%s#%d", r.call, r.nth)
 }
 
 // clearRows names every AWS call a clear makes and what failing it alone must leave.
 func clearRows() []clearRow {
 	configs := sortedOf(append(slices.Clone(ownConfigs), tagConfig))
 	models := sortedOf(append(slices.Clone(ownModels), tagModel))
+	own := map[string][]string{KindConfig: ownConfigs, KindModel: ownModels, KindAlarm: {ownAlarm}}
 	return []clearRow{
-		{"DescribeEndpoint", nil, []string{"DescribeEndpoint"}},
-		{"ListEndpointConfigs", map[string][]string{KindConfig: ownConfigs}, []string{"ListEndpointConfigs"}},
-		{"DeleteEndpointConfig", map[string][]string{KindConfig: configs}, append([]string{"DeleteEndpointConfig"}, configs...)},
-		{"ListModels", map[string][]string{KindModel: ownModels}, []string{"ListModels"}},
-		{"DeleteModel", map[string][]string{KindModel: models}, append([]string{"DeleteModel"}, models...)},
-		{"DescribeAlarms", map[string][]string{KindAlarm: {ownAlarm}}, []string{"DescribeAlarms"}},
-		{"DeleteAlarms", map[string][]string{KindAlarm: sortedOf([]string{ownAlarm, tagAlarm})}, []string{"DeleteAlarms", ownAlarm, tagAlarm}},
+		{"DescribeEndpoint", 0, nil, []string{"DescribeEndpoint"}},
+		// the second DescribeEndpoint is clean's: without it clean deletes nothing, and the tagged deletes still run
+		{"DescribeEndpoint", 2, own, []string{"DescribeEndpoint"}},
+		{"ListEndpointConfigs", 0, map[string][]string{KindConfig: ownConfigs}, []string{"ListEndpointConfigs"}},
+		{"DeleteEndpointConfig", 0, map[string][]string{KindConfig: configs}, append([]string{"DeleteEndpointConfig"}, configs...)},
+		{"ListModels", 0, map[string][]string{KindModel: ownModels}, []string{"ListModels"}},
+		{"DeleteModel", 0, map[string][]string{KindModel: models}, append([]string{"DeleteModel"}, models...)},
+		{"DescribeAlarms", 0, map[string][]string{KindAlarm: {ownAlarm}}, []string{"DescribeAlarms"}},
+		{"DeleteAlarms", 0, map[string][]string{KindAlarm: sortedOf([]string{ownAlarm, tagAlarm})}, []string{"DeleteAlarms", ownAlarm, tagAlarm}},
 	}
 }
 
 // TestEveryCallOfAClearFailsAlone fails each AWS call a clear makes, alone. Every other part must still run, and the
-// returned error must carry the failed call's error, with every name that call was about. Only DescribeEndpoint stops
-// the clear: its answer says which config is in use, so without it nothing is safe to delete.
+// returned error must carry the failed call's error, with every name that call was about. Only the first
+// DescribeEndpoint stops the clear: its answer says whether the endpoint exists, so without it nothing is safe to
+// delete.
 func TestEveryCallOfAClearFailsAlone(t *testing.T) {
 	rows := clearRows()
-	checkEveryCallHasARow(t, rows)
-	for _, r := range rows {
-		t.Run(r.call, func(t *testing.T) { checkClearRow(t, r) })
-	}
-}
-
-// checkEveryCallHasARow runs a clear with no failure: it must leave nothing, and make exactly the calls the rows name.
-func checkEveryCallHasARow(t *testing.T, rows []clearRow) {
-	t.Helper()
 	g := leftRig()
 	if _, err := g.s.Clear(context.Background(), "gone", leftTagged); err != nil {
 		t.Fatal(err)
@@ -87,43 +91,89 @@ func checkEveryCallHasARow(t *testing.T, rows []clearRow) {
 			t.Fatalf("with no failure the clear leaves no %s: %v", kind, names)
 		}
 	}
+	checkCallsNamed(t, rows, g.aws.calls, true)
+	for _, r := range rows {
+		t.Run(r.name(), func(t *testing.T) { checkClearFailure(t, rows, r) })
+	}
+}
+
+// TestEveryPairOfCallsOfAClearFailsTogether fails each pair of the table's rows at once, so a part that keeps only its
+// first error, or stops at the first failed kind, is caught. A new row adds its pairs.
+func TestEveryPairOfCallsOfAClearFailsTogether(t *testing.T) {
+	rows := clearRows()
+	for i := range rows {
+		for j := i + 1; j < len(rows); j++ {
+			a, b := rows[i], rows[j]
+			t.Run(a.name()+"+"+b.name(), func(t *testing.T) { checkClearFailure(t, rows, a, b) })
+		}
+	}
+}
+
+// checkCallsNamed fails on a call no row names; with all, every row's call must also have been made.
+func checkCallsNamed(t *testing.T, rows []clearRow, calls []string, all bool) {
+	t.Helper()
 	named, made := map[string]bool{}, map[string]bool{}
 	for _, r := range rows {
 		named[r.call] = true
 	}
-	for _, call := range g.aws.calls {
+	for _, call := range calls {
 		if !named[call] {
 			t.Fatalf("the clear makes a %s call no row of this table fails; add one", call)
 		}
 		made[call] = true
 	}
-	if len(made) != len(named) {
+	if all && len(made) != len(named) {
 		t.Fatalf("rows name calls the clear no longer makes: made %v, rows %v", slices.Sorted(maps.Keys(made)), slices.Sorted(maps.Keys(named)))
 	}
 }
 
-func checkClearRow(t *testing.T, r clearRow) {
+// checkClearFailure fails the rows' calls together. What is left is what each row leaves, together, or everything
+// when one row stops the clear. The error must carry every error the fake injected, and, for one row alone, that
+// row's words. Every call made, on this failing run too, must be one the table names.
+func checkClearFailure(t *testing.T, rows []clearRow, fail ...clearRow) {
 	t.Helper()
 	g := leftRig()
-	want := r.left
-	if want == nil {
-		want = leftNow(g)
-	}
-	g.aws.failOp = r.call
+	want, stops := failRows(g, fail)
 	_, err := g.s.Clear(context.Background(), "gone", leftTagged)
+	checkCallsNamed(t, rows, g.aws.calls, false)
 	if err == nil {
-		t.Fatal("the failed call's error must be returned")
+		t.Fatal("the failed calls' errors must be returned")
 	}
-	for _, s := range r.inErr {
+	carry := slices.Clone(g.aws.injected)
+	if len(fail) == 1 && !stops {
+		carry = append(carry, fail[0].inErr...)
+	}
+	for _, s := range carry {
 		if !strings.Contains(err.Error(), s) {
 			t.Fatalf("the error must carry %q: %v", s, err)
 		}
 	}
 	for kind, got := range leftNow(g) {
 		if len(got) != len(want[kind]) || (len(got) > 0 && !slices.Equal(got, want[kind])) {
-			t.Fatalf("%s left: got %v, want %v (every part the failed call does not touch must still run)", kind, got, want[kind])
+			t.Fatalf("%s left: got %v, want %v (every part the failed calls do not touch must still run)", kind, got, want[kind])
 		}
 	}
+}
+
+// failRows sets the fake to fail the rows' calls and says what must be left: every row's left together, or
+// everything when one row stops the clear.
+func failRows(g *rig, fail []clearRow) (want map[string][]string, stops bool) {
+	before := leftNow(g)
+	g.aws.fail = map[string]int{}
+	want = map[string][]string{}
+	for _, r := range fail {
+		if n, ok := g.aws.fail[r.call]; !ok || r.nth == 0 || n != 0 {
+			g.aws.fail[r.call] = r.nth
+		}
+		stops = stops || r.left == nil
+		for kind, names := range r.left {
+			want[kind] = slices.Compact(sortedOf(append(want[kind], names...)))
+		}
+	}
+	if stops {
+		return before, true
+	}
+	return want, false
 }
 
 func TestTwoFailedDeletesOfOneKindAreBothReturned(t *testing.T) {

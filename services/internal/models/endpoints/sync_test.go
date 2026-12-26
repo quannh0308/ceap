@@ -33,6 +33,9 @@ type fakeAWS struct {
 	failTags  string
 	failOp    string
 	failName  string
+	fail      map[string]int // calls to fail: 0 fails every call of the op, N only its Nth call
+	count     map[string]int
+	injected  []string // every error the fake returned on purpose
 	updates   []map[string]any
 	calls     []string
 }
@@ -63,8 +66,14 @@ func notFound(what string) error {
 func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 	f.calls = append(f.calls, op)
 	m := asMap(in)
-	if op == f.failOp {
-		return errors.New("ThrottlingException: " + op + " " + carried(m) + " rate exceeded")
+	if f.count == nil {
+		f.count = map[string]int{}
+	}
+	f.count[op]++
+	if nth, ok := f.fail[op]; op == f.failOp || (ok && (nth == 0 || nth == f.count[op])) {
+		msg := "ThrottlingException: " + op + " " + carried(m) + " rate exceeded"
+		f.injected = append(f.injected, msg)
+		return errors.New(msg)
 	}
 	if name := carried(m); strings.HasPrefix(op, "Delete") && name != "" && slices.Contains(strings.Split(f.failName, ","), name) {
 		return errors.New("ResourceInUse: " + name)
