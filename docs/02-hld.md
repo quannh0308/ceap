@@ -1985,7 +1985,8 @@ Lane Q fills this.
 - **A dump is never an owner line.** `plain.Dump` treats a line as data, not a sentence, when it opens on `{`, `[`,
   `map[`, `&{` or a struct print, or holds four or more JSON keys. `plain.Scrub` (and so `plain.Text`, `plain.Failure`
   and every reply's owner fields) words a dump by the kind of error it holds, so a Glue JobRun dump never reaches the
-  owner. A failed finder run (`recipes_finder_runs.go`), whose reason is the Step Functions cause the understanding
+  owner; CEAP's words before a dump inside a line stay ("the job failed: an error CEAP did not expect"). The finish
+  step's raw log line holds the whole Step Functions cause (`cause`). A failed finder run (`recipes_finder_runs.go`), whose reason is the Step Functions cause the understanding
   machine stored, goes through `plain.Failure`, the one failure rule, like every other run failure.
   `TestADumpIsNeverAnOwnerLine` and `TestAFailedFinderRunReadsInWordsNeverItsRawCause` cover them.
 - **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
