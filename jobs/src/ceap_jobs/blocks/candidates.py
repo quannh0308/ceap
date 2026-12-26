@@ -62,8 +62,26 @@ def job_failure(reason: str) -> tuple[str, str]:
         if why.startswith(p):
             why = why[len(p) :]
     why = why.removesuffix(", exit code: 1").strip()
-    words = memory_words(why, job) or f"the SageMaker training job {name} failed: {why}"
+    words = (
+        memory_words(why, job)
+        or stopped_words(job)
+        or f"the SageMaker training job {name} failed: {why}"
+    )
     return words, log_url(job)
+
+
+def stopped_words(job: Mapping[str, Any]) -> str:
+    """A job SageMaker or a person stopped: at its time limit, or before it ended."""
+    name = str(job.get("TrainingJobName") or "")
+    if job.get("SecondaryStatus") == "MaxRuntimeExceeded":
+        limit = int((job.get("StoppingCondition") or {}).get("MaxRuntimeInSeconds") or 0) // 60
+        return (
+            f"the SageMaker training job {name} ran past its time limit of {limit} minutes,"
+            " so SageMaker stopped it"
+        )
+    if job.get("TrainingJobStatus") == "Stopped" and not job.get("FailureReason"):
+        return f"the SageMaker training job {name} was stopped before it ended, so it made no model"
+    return ""
 
 
 def memory_words(why: str, job: Mapping[str, Any]) -> str:

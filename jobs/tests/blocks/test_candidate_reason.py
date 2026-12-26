@@ -53,6 +53,22 @@ def test_a_job_that_failed_otherwise_gives_its_reason_without_the_service_wrappi
     )
 
 
+def test_a_stopped_job_says_it_was_stopped_or_ran_past_its_limit() -> None:
+    stopped = {k: v for k, v in JOB.items() if k != "FailureReason"} | {
+        "TrainingJobStatus": "Stopped"
+    }
+    assert cands.plain_reason(json.dumps(stopped)).endswith(
+        "was stopped before it ended, so it made no model"
+    )
+    late = stopped | {
+        "SecondaryStatus": "MaxRuntimeExceeded",
+        "StoppingCondition": {"MaxRuntimeInSeconds": 144},
+    }
+    assert cands.plain_reason(json.dumps(late)).endswith(
+        "ran past its time limit of 2 minutes, so SageMaker stopped it"
+    )
+
+
 def test_a_reason_in_words_is_left_as_it_is() -> None:
     slot = "waited for a SageMaker slot for 30 minutes"
     assert cands.plain_reason(slot) == slot
