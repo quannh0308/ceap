@@ -105,3 +105,10 @@ def test_a_job_that_cannot_hold_its_data_stops_with_a_plain_reason(
     words = failure.read_text()
     assert "needs about" in words and "this machine has 1 GB" in words
     assert "stopped the job before it read the data" in words
+
+
+def test_a_run_with_no_label_has_no_class_term() -> None:
+    assert (
+        size.need(1000, 4000, 0)
+        == 1000 * size.ROW_BYTES + 4000 * size.VALUE_BYTES + size.FIXED_BYTES
+    )

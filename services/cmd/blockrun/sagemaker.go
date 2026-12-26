@@ -300,7 +300,9 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 	if size.Need > 0 {
 		hyper["memoryGb"] = fmt.Sprintf("%.2f", float64(size.Need)/gib)
 		hyper["machineGb"] = fmt.Sprint(machineGiB(capacity.Instance))
-		hyper["classes"] = fmt.Sprint(size.Classes)
+		if size.Classes > 0 {
+			hyper["classes"] = fmt.Sprint(size.Classes)
+		}
 	}
 	if l.GPU {
 		maps.Copy(hyper, TextSettings)

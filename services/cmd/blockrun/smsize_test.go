@@ -193,3 +193,37 @@ func TestASageMakerRunPlansItsExportAtItsSize(t *testing.T) {
 		t.Fatalf("the job is told the planner's class count: %s", raw)
 	}
 }
+
+func TestARunWithNoLabelHasNoClassTermAndTellsTheJobNone(t *testing.T) {
+	withFeatureColumns(t, 13)
+	b := tlcInput()
+	delete(b.Main.Data, "positives")
+	delete(b.Main.Data, "negatives")
+	for _, p := range []string{mr.PurposeSegment, mr.PurposeForecast} {
+		b.Recipe.Purpose = p
+		rows, values, classes := trainSize(context.Background(), b)
+		if classes != 0 || TrainMemory(rows, values, classes) != rows*trainRowBytes+values*trainValueBytes+trainFixedBytes {
+			t.Fatalf("a %s run has no label, so no class term: classes %d", p, classes)
+		}
+	}
+	smStage(t, quotaTable{"L-CCE2AFA6": 15, "L-4CEE6BA6": 10, "L-AFB011B4": 4})
+	b.Recipe.Purpose = mr.PurposeSegment
+	c := mr.Candidate{ID: "kmeans-sagemaker", Learner: mr.LearnerEmbedKMeans, Backend: mr.BackendSageMaker}
+	got, err := sageMakerCandidate(b, c, runner.CandidateTask{ID: c.ID}, 1)
+	raw, _ := json.Marshal(got.Job)
+	if err != nil || strings.Contains(string(raw), `"classes"`) || !strings.Contains(string(raw), `"memoryGb":"27.38"`) {
+		t.Fatalf("a segment job gets no class count and is sized without one: %v %s", err, raw)
+	}
+}
+
+func TestALabelledRunWithAnUnknownClassCountKeepsTheLargerEstimate(t *testing.T) {
+	withFeatureColumns(t, 13)
+	b := tlcInput()
+	delete(b.Main.Data, "positives")
+	for _, p := range []string{mr.PurposeClassify, mr.PurposeRank} {
+		b.Recipe.Purpose = p
+		if _, _, classes := trainSize(context.Background(), b); classes != exportMaxClasses {
+			t.Fatalf("a %s run whose target counted no classes is sized at %d, got %d", p, exportMaxClasses, classes)
+		}
+	}
+}

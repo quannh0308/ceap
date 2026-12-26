@@ -34,10 +34,14 @@ class TooBigError(Exception):
     """The export does not fit the machine even with no train row."""
 
 
+def class_term(classes: int) -> int:
+    """The bytes a row's label costs: none for a run with no label (classes 0), else a gradient,
+    a prediction and a score per class, at least two."""
+    return 0 if classes == 0 else max(classes, BINARY) * CLASS_BYTES
+
+
 def need(rows: int, values: int, classes: int = BINARY) -> int:
-    return (
-        rows * (ROW_BYTES + max(classes, BINARY) * CLASS_BYTES) + values * VALUE_BYTES + FIXED_BYTES
-    )
+    return rows * (ROW_BYTES + class_term(classes)) + values * VALUE_BYTES + FIXED_BYTES
 
 
 def gb(n: float) -> float:
@@ -75,7 +79,7 @@ def train_share(
 ) -> float:
     """The share of train rows that fit beside the whole calibration window: 1.0 when all fit."""
     room = int(total * USABLE_SHARE) - need(held_rows, held_rows * columns, classes)
-    per_row = ROW_BYTES + max(classes, BINARY) * CLASS_BYTES + columns * VALUE_BYTES
+    per_row = ROW_BYTES + class_term(classes) + columns * VALUE_BYTES
     if room >= train_rows * per_row:
         return 1.0
     if room < per_row * min(train_rows, 1000):

@@ -1599,15 +1599,16 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   the tags `ceap:stage`, `ceap:family`, `ceap:recipe`, `ceap:run`. A fine-tune of image or video inputs is refused
   as not built yet.
 - **Machine sized to the data (`services/cmd/blockrun/smsize.go`, `jobs/src/ceap_jobs/deep/size.py`).** The rule: a
-  CPU training job needs `rows x (160 + 32 x classes) + values x 32 bytes + 2 GB`, where values are rows times
+  CPU training job needs `rows x (160 + 32 x classes) + values x 32 bytes + 2 GB` (the class term is 0 for a run with no label), where values are rows times
   columns (an embedded text, image or video value counts 1024 columns) and classes are the label's values, at least
   2: a `multi:softprob` learner keeps a gradient, a prediction and a score per class per row (measured on 2,000,000
   rows: 50 classes used 2.7x the memory of 2). A Go test reads `size.py` and fails when the two copies differ. The
   job may count on 60% of its machine's listed memory (a job sees about 77% of it: 12.37 GB on `ml.m5.xlarge`,
   measured on dev, and its own check counts on 80% of that). The planner takes the target step's rows, the
   label's class count from the target's own output (its `classes` when it writes one; 2 when it counted `positives`
-  and `negatives`, as today's column and event targets do; else 50, the export's class limit, so a label of unknown
-  width is never sized small; a test fails if the targets stop writing those counts; the job's own check then uses
+  and `negatives`, as today's column and event targets do; else 50, the export's class limit, so a labelled run's
+  label of unknown width is never sized small; a run with no label, a segment, forecast, anomaly or changes run, has
+  no class term and passes no `classes` hyperparameter; a test fails if the targets stop writing those counts; the job's own check then uses
   the manifest's real classes, and the training job gets the count as its `classes` hyperparameter), and the larger
   of the columns the target and the features block named (32 when a train step builds its own
   features and names none) and asks for the smallest machine that holds the need, from `ml.m5.xlarge` (16 GB),

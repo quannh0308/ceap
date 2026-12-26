@@ -43,8 +43,23 @@ var CPUMachines = []MachineSize{
 }
 
 // TrainMemory is the memory a CPU training job needs for rows, values (rows times columns) and the label's classes.
+// A run with no label (classes 0, a segment or forecast run) has no class term.
 func TrainMemory(rows, values, classes int64) int64 {
-	return rows*(trainRowBytes+max(classes, binaryClasses)*trainClassBytes) + values*trainValueBytes + trainFixedBytes
+	return rows*(trainRowBytes+classTerm(classes)) + values*trainValueBytes + trainFixedBytes
+}
+
+func classTerm(classes int64) int64 {
+	if classes == 0 {
+		return 0
+	}
+	return max(classes, binaryClasses) * trainClassBytes
+}
+
+func classWords(classes int64) string {
+	if classes == 0 {
+		return "no label"
+	}
+	return fmt.Sprintf("%d classes", max(classes, binaryClasses))
 }
 
 // Usable is how much of a machine's listed memory a training job may count on: the job sees about 77% of it (12.37 GB
@@ -62,8 +77,8 @@ func fittingMachines(rows, values, classes int64) (instances []string, need int6
 	}
 	if len(instances) == 0 {
 		top := CPUMachines[len(CPUMachines)-1]
-		return nil, need, permanent("the training data needs about %s of memory (%s rows, %s values, %d classes), more than the %s CEAP may count on of %s, the largest machine it may use; narrow the recipe's rows or columns",
-			gbWords(need), thousands(float64(rows)), thousands(float64(values)), max(classes, binaryClasses), gbWords(top.Usable()), top.Instance)
+		return nil, need, permanent("the training data needs about %s of memory (%s rows, %s values, %s), more than the %s CEAP may count on of %s, the largest machine it may use; narrow the recipe's rows or columns",
+			gbWords(need), thousands(float64(rows)), thousands(float64(values)), classWords(classes), gbWords(top.Usable()), top.Instance)
 	}
 	return instances, need, nil
 }
@@ -91,7 +106,11 @@ func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values, classes
 	if b.Main == nil {
 		return 0, 0, binaryClasses
 	}
-	classes, _ = labelClassesOf(b.Main.Data)
+	if labelled(b.Recipe.Purpose) {
+		classes, _ = labelClassesOf(b.Main.Data)
+	} else {
+		classes = 0
+	}
 	cols, _ := b.Main.Data["columns"].([]any)
 	n := max(len(cols), featureColumnsOf(ctx, b))
 	if n == 0 {
@@ -126,6 +145,11 @@ func labelClassesOf(data map[string]any) (classes int64, known bool) {
 		return binaryClasses, true
 	}
 	return exportMaxClasses, false
+}
+
+// labelled says whether a purpose learns a label; a segment, forecast, anomaly or changes run has none.
+func labelled(purpose string) bool {
+	return purpose == mr.PurposeClassify || purpose == mr.PurposeRank
 }
 
 func machineGiB(instance string) int {
