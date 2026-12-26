@@ -605,7 +605,12 @@ the choice is not recorded yet and why. Since fix round AY, a recipe's
 state line says "Live, but its newest learn run failed: ..." with the
 run's own reason when its newest learn run failed, on any engine, and a
 block a failed run never recorded shows that reason on the first block it
-did not reach, so no failed run reads as "Ready, Not run yet". A state
+did not reach, so no failed run reads as "Ready, Not run yet". Since
+milestone 51, a run that was aborted or passed its time limit is
+**Stopped**: the first block it did not reach says "This run was stopped
+before it finished. The blocks after the last one shown did not run."
+(or the time-limit sentence), and its time line reads "Last run 20
+minutes ago, stopped 2 minutes ago", from the run's start and end. A state
 line that quotes a model names it and its day ("its latest model (model 5,
 learned on 25 December 2026) did not pass its check"), and the judge's
 line says each condition in plain words with its number in brackets. The

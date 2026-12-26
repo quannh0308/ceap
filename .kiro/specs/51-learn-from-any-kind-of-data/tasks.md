@@ -107,6 +107,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     that would pass a planted low `computeUsd` is refused before spend;
     the doc link check fails on a planted broken link; docs updated.
   - _Requirements: 4, 5.6, 5.7, 6.1, 7.1, 9.2, 10.4, 14.4, 15_
+  - Status 2026-12-26 (flow ends, at 8fe8854c, 07fccdbd and 8d39f41e): every end of a recipe flow (succeeded, failed, timed out, aborted) frees its flow slot and its SageMaker leases; a full flow-slot or SageMaker pool frees at once the holders that no longer run; an aborted or timed-out run reads "stopped" with CEAP's sentence and its end time through the API and on the recipe page; every sentence CEAP writes into a run's error carries CEAP's own mark; a truncated scores copy fails and aborts its upload, and the artifacts bucket drops incomplete uploads after 1 day. Proven live on dev (integrator report rounds 7-10).
 
 - [x] 51k. Input kinds, event time and object sets (done 2026-12-25 on dev at 4e729841: a planted prefix of 50 images and 10 clips loaded from a listing, a manifest and segment rows; an untuned review table's message column is text, its short title and id columns tabular, its answer time the event time; the image tables have none; HEIF/HEIC decode and the image pixel cap added at 517e8c99, proven on dev at 090e8ee2 on all three load paths: 4 HEIF, 3 AVIF and 3 JPEG kept with their sizes, 11 broken skipped with reasons)
   - Kind check and `kinds.json`; magic bytes on at most 200 objects;
