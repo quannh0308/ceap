@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +32,7 @@ type fakeAWS struct {
 	tags      map[string]string
 	failTags  string
 	failOp    string
+	failName  string
 	updates   []map[string]any
 	calls     []string
 }
@@ -62,6 +65,9 @@ func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 	if op == f.failOp {
 		return errors.New("ThrottlingException: " + op + " rate exceeded")
 	}
+	if f.failName != "" && strings.HasPrefix(op, "Delete") && (text(asMap(in), "ModelName") == f.failName || text(asMap(in), "EndpointConfigName") == f.failName) {
+		return errors.New("ResourceInUse: " + f.failName)
+	}
 	m := asMap(in)
 	if done, err := f.endpointCall(op, m, out); done {
 		return err
@@ -71,7 +77,7 @@ func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 
 func named[V any](m map[string]V, field, arnField string) []map[string]string {
 	var list []map[string]string
-	for n := range m {
+	for _, n := range slices.Sorted(maps.Keys(m)) {
 		list = append(list, map[string]string{field: n, arnField: "arn:" + n})
 	}
 	return list
@@ -530,5 +536,52 @@ func TestAFailedListStopsNoOtherPartOfAClear(t *testing.T) {
 		{KindAlarm, "ceap-dev-gone-odd-alarm"}})
 	if err == nil || len(g.aws.alarms) != 0 || g.aws.models["ceap-dev-gone-odd-model"] {
 		t.Fatalf("a failed config delete must not keep the tagged model or alarm: err %v models %v alarms %v", err, g.aws.models, g.aws.alarms)
+	}
+}
+
+// goneRig is a recipe with no live model and no endpoint that left its own configs and models of versions 1 and 2.
+func goneRig() *rig {
+	g := newRig(30)
+	g.recipes.live.Champion = mr.ModelRef{}
+	for _, n := range []string{"ceap-dev-rev-v1-aaaaaa", "ceap-dev-rev-v2-bbbbbb"} {
+		g.aws.configs[n], g.aws.models[n] = "v1", true
+	}
+	return g
+}
+
+func TestAFailedConfigListStillCleansTheModels(t *testing.T) {
+	g := goneRig()
+	g.aws.failOp = "ListEndpointConfigs"
+	_, err := g.s.Clear(context.Background(), "rev", nil)
+	if err == nil || !strings.Contains(err.Error(), "ListEndpointConfigs") {
+		t.Fatalf("the failed config list must be returned, got %v", err)
+	}
+	if len(g.aws.models) != 0 {
+		t.Fatalf("the models must still go: %v", g.aws.models)
+	}
+}
+
+func TestASyncOfAGoneRecipeReturnsItsCleanError(t *testing.T) {
+	g := goneRig()
+	g.state.recs["rev"] = Record{RecipeID: "rev", State: ActionDeleted}
+	g.aws.failOp = "ListModels"
+	_, err := g.s.Sync(context.Background(), "rev")
+	if err == nil || !strings.Contains(err.Error(), "ListModels") {
+		t.Fatalf("a plain sync must return the clean's error, got %v", err)
+	}
+	if len(g.aws.configs) != 0 {
+		t.Fatalf("the configs must still go: %v", g.aws.configs)
+	}
+}
+
+func TestOneFailedDeleteStopsNoOtherDeleteOfItsKind(t *testing.T) {
+	g := goneRig()
+	g.aws.failName = "ceap-dev-rev-v1-aaaaaa"
+	_, err := g.s.Clear(context.Background(), "rev", nil)
+	if err == nil || !strings.Contains(err.Error(), "ceap-dev-rev-v1-aaaaaa") {
+		t.Fatalf("the failed delete must be returned, got %v", err)
+	}
+	if g.aws.models["ceap-dev-rev-v2-bbbbbb"] || g.aws.configs["ceap-dev-rev-v2-bbbbbb"] != "" {
+		t.Fatalf("the other config and model must still go: configs %v models %v", g.aws.configs, g.aws.models)
 	}
 }

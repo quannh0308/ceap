@@ -620,22 +620,24 @@ func (s *Syncer) sweep(ctx context.Context, endpoint string, spare func(string) 
 		s.cleanAlarms(ctx, endpoint, keep, inUse))
 }
 
-// cleanList deletes each listed resource of the endpoint that spare does not keep.
+// cleanList deletes each listed resource of the endpoint that spare does not keep, each whatever another delete does;
+// the errors are joined.
 func (s *Syncer) cleanList(ctx context.Context, endpoint, list, field, nameField, del string, spare func(string) bool) error {
 	page := map[string][]map[string]any{}
 	if err := s.SM.Call(ctx, list, map[string]any{"NameContains": listPrefix(endpoint), "MaxResults": 100}, &page); err != nil {
 		return err
 	}
+	var errs []error
 	for _, item := range page[field] {
 		name, _ := item[nameField].(string)
 		if !Owns(endpoint, name) || spare(name) {
 			continue
 		}
 		if err := s.SM.Call(ctx, del, map[string]string{nameField: name}, nil); err != nil && !smapi.NotFound(err) {
-			return err
+			errs = append(errs, fmt.Errorf("%s %s: %w", del, name, err))
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 func (s *Syncer) cleanAlarms(ctx context.Context, endpoint string, keep, inUse int) error {
