@@ -271,9 +271,10 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 		decider, verdict = "none", "Not trained yet: "+s.untrainedWhy(ctx, lr, runs)
 	}
 	health := scoreHealth(runs)
+	units := s.rowsNoun(ctx, lr.Recipe)
 	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
-		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: decider, Health: health,
-		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
+		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), units), Verdict: verdict, Decider: decider, Health: health,
+		AtStake: portfolio.AtStake{Unit: units, Text: "not counted for a recipe yet"},
 		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
 }
 

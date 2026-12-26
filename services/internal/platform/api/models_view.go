@@ -716,7 +716,7 @@ func (s *Server) addRecipeFacts(ctx context.Context, v *gen.ModelView, row *gen.
 	}
 	family := derefText(row.Family)
 	v.Kind = optionalText(kindOfPurpose(r.Purpose))
-	v.ForWhom = optionalText(mr.UnitPlural(r.Unit.Kind))
+	v.ForWhom = optionalText(s.rowsNoun(ctx, r))
 	v.Decision = optionalText(fmt.Sprintf("The recipe %q acts on its scores.", row.Name))
 	state := "live"
 	if row.Decider == "none" {
