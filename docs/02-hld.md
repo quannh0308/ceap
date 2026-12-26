@@ -2000,22 +2000,35 @@ Lane Q fills this.
   `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
   rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
 - **CEAP's words and the error under them travel apart.** A failure carries CEAP's sentence and the text under it in
-  separate fields, in Go and in Python. Go: `runner.Stopped(words, err)` gives a `BlockPermanent` whose `Words` are
-  CEAP's sentence plus `CauseWords(err)` (a CEAP failure's own words, the text of a CEAP sentinel error such as
-  `ErrOutputSchema`, or CEAP's plain cause by kind) and whose `Cause` is `err`'s text; a `RunRefused` carries the same
-  two. Python: `BlockError(words, cause)` keeps a service's reply (a Glue `ErrorMessage`, a Batch Transform
-  `FailureReason`, an app's error) in `cause`; `run_block` writes `error.words` and `error.cause` apart in the
-  envelope, its words are the only `sentence`, and any other exception becomes CEAP's unexpected-error sentence with its
-  text as the cause. Only the words, behind CEAP's mark, reach the run, the block and the owner: the block output
-  route drops `error.cause`. The cause goes to a log once, with the run and block: `logRaw` for a Go op, `logCause`
-  (with the op) when `collect` reads a job's failed output, and the job's own `rawError` line when a Python block job
-  raises, since then the flow ends without `collect`. An AWS access denial, in any wording, marked or not, reads as
-  the access sentence. Two scans fail when owner words hold text CEAP did not write:
-  `TestNoCallSitePutsAnErrorsTextIntoOwnerWords` (Go: a `Words` field or endpoint refusal built from an `Error()`
-  call, an error value, or a local assigned from either) and `test_no_block_error_words_hold_a_reply` (Python, by
-  structure: a `BlockError`'s words may hold string literals, names, counts and CEAP's stored files only, and any
-  call's result or a subscript or `.get()` of one fails it; two sites on the frozen Glue path are listed by line). The
-  allowlist below stays as the guard for rows stored before this rule.
+  separate fields, in Go (`runner.Stopped(words, err)`, `CauseWords`, `RunRefused.Cause`) and in Python
+  (`BlockError(words, cause)`, written as `error.words` and `error.cause` in the envelope). The cause goes to a log
+  once, with the run, block and op; the block output route drops it. An access denial in any wording reads as the
+  access sentence.
+- **Owner words pass one guard (`plain.Guard`).** Every failure's words are checked where the runner stores them
+  (`Worded` for a run's error, `ownerWords` for a failed block's sentence, Go or Python) and where the API returns
+  them (`plain.Failure`, the block output route). The guard splits the words at `: `, `; `, `. ` and `, ` and
+  checks each fragment against CEAP's sentence catalogue: every string literal, constant and format string CEAP's Go
+  and Python code holds, a slot taking only a few bounded tokens (ids, names, numbers, quoted values, or words of
+  CEAP's own sentences). Words that do not match become CEAP's generic sentence for the step, and the original goes
+  to the step's log once. The catalogue is `plain/catalogue_go.txt` and `plain/catalogue_py.txt`; a Go test and
+  `scripts/sentence_catalogue.py --check` fail when either is not current. **What the guard guarantees:** no text
+  that is not built from CEAP's own sentences reaches an owner. **What it does not:** an error whose text happens to
+  be made only of CEAP's words and ids could pass a slot, and a new sentence that skips the catalogue update reads
+  as the generic sentence until it is added.
+- **A behavioural leak test proves the split, not the shape of the code.** Go
+  (`TestNoErrorOrReplyTextEverReachesOwnerWords`, runner): every method of every client interface the runner reads
+  (DynamoDB, S3, secrets, metrics, read by reflection) and every block handler's Run and Collect fails in turn, on
+  each call a clean run makes, with an error that carries a marker, and S3 also as a reply that carries it; the test
+  drives every fixture's train, score and Accept runs, with their approvals and resumes, through start, prepare, run,
+  collect, park and finish, and fails when the marker is in the words any failure built, in what the guard heard, or
+  in any stored run error or block sentence, or when a failure held it and no log line did. Python (`test_leak.py`):
+  each fake a block driver installs fails in turn as an error and as a reply that is the marker throughout, and every
+  block handler runs with every boto3 client poisoned; the envelope's words and sentence may never hold the marker,
+  and exactly one log line holds it when the cause does. **What the leak tests guarantee:** no failure path the fakes
+  can reach puts a reply's or an error's text into owner words. **What they do not:** a path no fake reaches is not
+  driven. The old name-based scans (`TestNoCallSitePutsAnErrorsTextIntoOwnerWords`,
+  `test_no_block_error_words_hold_a_reply`) stay as a lint for the common shapes only; they do not catch helpers,
+  field copies or later assignments.
 - **Owner words are an allowlist.** `plain.Scrub` (and so `plain.Text`, `plain.Failure` and every reply's owner
   fields) keeps only words CEAP wrote. It first strips CEAP's marks (`permanent: `, `BlockError: `, `refused: `), then
   every non-word character at the start, then turns store keys, decoder text and stored file names into CEAP's words.

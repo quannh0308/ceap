@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -162,7 +164,8 @@ func PinProblems(r Recipe, current CurrentVersion) []Problem {
 		case errors.Is(err, ErrNotFound):
 			continue
 		case err != nil:
-			problems = append(problems, Problem{Field: field, Reason: fmt.Sprintf("the current data version of %s cannot be read: %v", p.Table, err)})
+			slog.Error("a recipe check could not read a data version", "table", p.Table, "error", err.Error())
+			problems = append(problems, Problem{Field: field, Reason: fmt.Sprintf("the current data version of %s cannot be read: %s", p.Table, plain.CauseWords(err.Error()))})
 		case now != p.Version:
 			problems = append(problems, Problem{Field: field, Reason: fmt.Sprintf("the %s block reads %s version %d, and the current data version of %s is %d; set version %d", p.Block, p.Table, p.Version, p.Table, now, now)})
 		}

@@ -28,7 +28,7 @@ func TestRecipeFlowsDrawEachBlockFromTheRunRecord(t *testing.T) {
 			mr.BlockSelect: {State: "passed", Out: 10},
 			mr.BlockSend:   {State: "waiting"},
 		}}
-	train := mr.Run{Flow: mr.FlowTrain, RunID: "t1", State: mr.RunFailed, Error: "permanent: the judge found no model over the bar", StartedAt: flowNow.Add(-2 * time.Hour), EndedAt: &ended,
+	train := mr.Run{Flow: mr.FlowTrain, RunID: "t1", State: mr.RunFailed, Error: "permanent: no candidate passed", StartedAt: flowNow.Add(-2 * time.Hour), EndedAt: &ended,
 		Blocks: map[string]mr.BlockState{mr.BlockData: {State: "passed"}, mr.BlockFeatures: {State: "carried"}, mr.BlockTarget: {State: "passed"}, mr.BlockTrain: {State: "passed", CostUSD: 0.4}, mr.BlockJudge: {State: "failed"}}}
 	single := mr.Run{Flow: mr.FlowScore, RunID: "one", State: mr.RunPassed, StartedAt: flowNow, Input: mr.FlowInput{Mode: mr.ModeSingle}, Blocks: map[string]mr.BlockState{}}
 	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "nyc_yellow"}, Now: flowNow, Recipes: []RecipeFlow{{
@@ -49,7 +49,7 @@ func TestRecipeFlowsDrawEachBlockFromTheRunRecord(t *testing.T) {
 		t.Fatalf("select link or measure state %+v", s.Steps)
 	}
 	tr := recipeFlowNamed(flows, "recipe-train:busy-zones")
-	if tr == nil || tr.Steps[1].State != StepDoneState || tr.Steps[4].State != StepFailedState || tr.Steps[4].Reason != "The judge found no model over the bar" || tr.Last.Result != runFailed {
+	if tr == nil || tr.Steps[1].State != StepDoneState || tr.Steps[4].State != StepFailedState || tr.Steps[4].Reason != "No candidate passed" || tr.Last.Result != runFailed {
 		t.Fatalf("train flow %+v", tr)
 	}
 	if recipeFlowNamed(flows, "recipe-experiment:busy-zones") != nil || recipeFlowNamed(flows, "recipe-events:busy-zones") != nil {

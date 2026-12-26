@@ -231,7 +231,11 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	if err := r.writeObject(ctx, k, raw); err != nil {
 		return Response{}, classify(err)
 	}
-	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence,
+	sentence := env.Sentence
+	if env.State == mr.RunFailed || env.Error != nil {
+		sentence = ownerWords(ctx, req, sentence)
+	}
+	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: sentence,
 		Seconds: envelopeSeconds(env)}
 	st.Verdict = mr.VerdictOf(env.Data)
 	ran := mr.Ran{Kind: by.kind, Resource: by.resource, Reasons: reasonsOf(rejected, env.Data), Touches: by.rec.List()}
@@ -311,7 +315,7 @@ func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started 
 	if errors.As(err, &t) {
 		return t
 	}
-	words := markedWords(err)
+	words := ownerWords(ctx, req, markedWords(err))
 	if bi != nil {
 		env := r.envelope(bi, Output{State: mr.RunFailed}, started)
 		env.Error = &BlockError{Kind: "permanent", Words: words}

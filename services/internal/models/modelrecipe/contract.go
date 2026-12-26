@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
+	"log/slog"
 	"math"
 	"path"
 	"slices"
@@ -252,7 +254,8 @@ func swappedFits(r Recipe, name string, c Contract, contractOf BlockContracts) [
 	got, err := contractOf(name, b.Version)
 	switch {
 	case err != nil && !errors.Is(err, ErrNotFound):
-		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d of the %s block cannot be read: %v", b.Version, name, err)}}
+		slog.Error("a recipe check could not read a block version", "block", name, "version", b.Version, "error", err.Error())
+		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d of the %s block cannot be read: %s", b.Version, name, plain.CauseWords(err.Error()))}}
 	case err != nil:
 		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d of the %s block was never saved as its own block version, so a run cannot check it fits; save the block again to store it", b.Version, name)}}
 	case got != c.Contract:

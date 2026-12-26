@@ -1,0 +1,2485 @@
+"Tools and Benchmarks for Automated Log Parsing"
+#logsV2:log-groups/log-group/
+#n :n
+#o :o
+#u :u
+#w :w SET #ttl = :ttl
+$.contract
+' AND dataset_version =
+' GROUP BY arm
+' OR list_date < DATE '
+' is rare
+(030) 1234 5678)" are judged on the number alone
+(a name CEAP keeps)
+(at or above
+(personal data)
+) AS BIGINT) AS n
+) AS failing FROM
+) and is now the stage of this outcome
+) of each row's group
++ or a dial-out code
+--cell-cap
+--gap-share
+-day horizon
+../data/raw/loghub
+.amazonaws.com/iceberg
+.catalog-impl
+.ceap.ds_
+.client.region
+.console.aws.amazon.com/cloudwatch/home?region=
+.glue.id
+.io-impl
+.jsonl.out
+.rest.access-key-id
+.rest.secret-access-key
+.rest.session-token
+.rest.signing-name
+.rest.signing-region
+.rest.sigv4-enabled
+.s3.access-key-id
+.s3.secret-access-key
+.s3.session-token
+.snapshots ORDER BY committed_at DESC LIMIT 1
+/athena-personal/
+/aws/sagemaker/TrainingJobs
+/booster.json
+/bundle.zip
+/calibrator.json
+/card.json
+/columns.json
+/features.json
+/in.json
+/in/rows.jsonl
+/kinds.json
+/log-events/
+/logs/batch=
+/manifest.json
+/metrics.json
+/model.json
+/model/centers.json
+/opt/ml/checkpoints
+/opt/ml/input
+/opt/ml/model
+/opt/ml/model/code
+/opt/ml/output/failure
+/out.json
+/out/rows.jsonl.out
+/parity.jsonl
+/probe.json
+/proc/meminfo
+/proc/self/status
+/proc/{}/status
+/report.json
+/reports/batch=
+/result.json
+/score/calibration.csv
+/score/validation.csv
+/segmented-embedding-result.json
+/serving.json
+/sys/fs/cgroup/memory.max
+/sys/fs/cgroup/memory/memory.limit_in_bytes
+/target/manifest.json
+/tmp/HDFS_v1.zip
+/tmp/ceap-block-app
+/tmp/ceap-personal-patterns.json
+/tmp/ceap-slot-app
+/tmp/telco
+/train.csv
+/trees.json
+/xgboost-model
+1.0 counts a tied positive as above
+1.0 when all fit
+12-digit citizen ids
+180 days by default
+2.5th percentile of the trial's mean band gain minus the live one's
+20% calibrate
+20% test
+50th and 75th row percentiles
+60% train
+:v)
+< 0) AS failing FROM
+< 0.99 or no leak
+<(EMAIL|UUID|IP|HEX|PATH|NUM)>
+<[^<>]* object at 0x[0-9a-f]+>
+<job>/algo-1-<start epoch>
+A BaseException
+A Drift.Features item of kind embedding_share
+A Glue candidate is today's learn run as is
+A date with a 4-digit year or doubled separators
+A dial-out code or a trunk 0 with its length
+A failed candidate's reason as the owner reads it
+A failed fit's reason in words and the link to its job's log stream
+A features app runs once on the full input and once on each cut input
+A features-app champion reads the features its app built on this version
+A first model lives under first-<version>
+A first model writes only its FIRST# item
+A goal model's label joins several outcomes
+A hex hash or UUID
+A job SageMaker or a person stopped
+A kept champion stays only while it reads no leakage column and its AUC is below too good
+A label column never becomes a measure
+A model app gets its examples and the test window
+A model slot gets its examples with labels for train and calibration
+A model that reads a     features app's columns writes none here
+A number that starts with + or a dial-out code and a separator
+A person list goes to the personal table bucket
+A phone by how it is written
+A practice train run on a past as-of day scores every order up to that day with the model     it just trained
+A practice train run on a past origin writes the forecast its saved models make at that     origin to the replay table
+A reason that holds SageMaker
+A run whose candidates wrote no export (a fixture fit) is recorded with every candidate not     judged and the reason
+A serving copy laid out under a prefix is read uncompressed
+A share that an entity never shows is not written
+A sum that does not depend on the order the rows arrive in
+A trip cell is one month
+A unit (a customer) can own     many scored rows (orders) with different features
+A video over the sync limit
+ADD #i :i
+ADD #t :t
+ADD COLUMN
+ADD COLUMN `
+ADD COLUMNS (risk double)
+ADD COLUMNS (scored_at timestamp)
+ADD PARTITION FIELD bucket(1
+ADD cost :c
+ALTER TABLE
+ALTER TABLE {} ADD COLUMN `{}` {}
+ALTER TABLE {} ADD COLUMN {} string
+ALTER TABLE {} ADD COLUMN {} {}
+ALTER TABLE {} ADD COLUMNS (risk double)
+ALTER TABLE {} ADD COLUMNS (scored_at timestamp)
+ALTER TABLE {} ADD PARTITION FIELD bucket(1
+ALTER TABLE {} SET TBLPROPERTIES ({})
+ARI between split seeds
+ARI between two fits of k groups
+AS varchar)) = ''
+AUC and calibration error
+AUC gap
+AUC of a small XGBoost that reads only the objects' own columns (bytes
+AUC {} against the champion's {} on the retrain's own test split
+AUC {} vs rule {}
+AUC {} vs rule {} ({})
+AWS asked CEAP to slow down
+AX's ModelView parts plus the milestone 51 fields
+BINS
+CAST(CAST(round(amount * 100) AS BIGINT) AS STRING))
+CAST(count(
+CAST(count({}) AS BIGINT) AS n{}
+CAST(step AS STRING)
+CATALOG#DATASET
+CEAP (learn run)
+CEAP (learn run) {} of {}
+CEAP checks the output against the block's contract after the job ends
+CEAP sizes the machine from the export
+CEAP stopped the job before it read the data
+CEAP's arm step picks who is held out
+CEAP's own     words pass
+CEAP's own words for a failed block
+CEAP's own words pass
+CEAP's words for a failed block and
+CREATE TABLE IF NOT EXISTS
+CREATE TABLE IF NOT EXISTS {} ({}) {}
+DELETE FROM
+DELETE FROM {}
+DELETE FROM {} WHERE _dataset_version = {}
+DELETE FROM {} WHERE data_version = {}
+DELETE FROM {} WHERE dataset_id = '{}' AND dataset_version = {}
+DELETE FROM {} WHERE run_id = '{}'
+DELETE FROM {} WHERE run_id = '{}' OR list_date < DATE '{}'
+DELETE FROM {} WHERE {}
+DESCRIBE TABLE
+DESCRIBE TABLE {}
+EXECUTOR#ask
+FEATURES#recipe:
+FEATURES#recipe:{}@{}
+GB
+GB of memory (
+GROUP BY
+GROUP BY GROUPING SETS (
+HAVING count(*) > 1
+HDFS.log
+IAM or other SDK text
+IBANs with a valid mod-97 check
+ICSE-SEIP 2019
+INTERVAL {} DAYS
+IP addresses
+IP addresses and year lists are never phones
+IS NULL OR trim(CAST(
+MERGE INTO
+MERGE INTO {} t USING incoming_targets s ON t.run_id = s.run_id AND t.unit_key = s.unit_key AND t.arm = s.arm WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+MERGE INTO {} t USING new_outcomes s ON t.run_id = s.run_id AND t.gap_id = s.gap_id WHEN MATCHED AND (s.final OR NOT t.final) THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+MERGE INTO {} t USING replayed_results s ON t.result_id = s.result_id WHEN NOT MATCHED THEN INSERT *
+PR-AUC
+PR-AUC gap
+PR-AUC of bins ordered from the highest score down
+PR-AUC {} vs rule {} ({})
+PSI of the chance and the top 20 recipe features against the champion's test window
+PSI over
+PSI over {}
+ROC AUC of bins ordered from the highest score down
+ROC and precision points of the model and its rule at fixed shares of the test rows
+SELECT arm
+SELECT count(*) AS failing FROM
+SELECT count(*) AS failing FROM {} WHERE {} AND {} IN ({})
+SELECT count(*) AS n FROM
+SELECT count(*) AS n FROM {}
+SELECT count(*) AS n FROM {}.{}.{} a JOIN {}.{}.{} b ON a.customer_zip_code_prefix = b.customer_zip_code_prefix AND a.customer_id < b.customer_id WHERE levenshtein(a.customer_city
+SELECT count(*) FROM "
+SELECT count(*) FROM "{}"."{}"."ds_{}"
+SELECT count_if(
+SELECT count_if({} < 0) AS failing FROM {} WHERE {}
+SELECT count_if({}) AS failing FROM {} WHERE {}
+SELECT explode(sequence(date '
+SELECT explode(sequence(date '{}'
+SELECT snapshot_id FROM
+SELECT snapshot_id FROM {}.snapshots ORDER BY committed_at DESC LIMIT 1
+SELECT {}
+SELECT {} FROM {} WHERE {} GROUP BY {} HAVING count(*) > 1
+SET TBLPROPERTIES (
+SET lakeTable = :t
+SHOW TBLPROPERTIES
+SHOW TBLPROPERTIES {}
+T-LIGHT HOLDER
+USD
+USD spent and the next costs about
+USING iceberg PARTITIONED BY (data_version)
+WAPE gain
+WAPE gain over the baseline
+WAPE gain {} < {}
+WHERE data_version =
+WHERE dataset_id = '
+WHERE run_id = '
+[net cell="
+[net cell="{}" event="{}"]
+\(Service
+^(rollup|status)_[a-z][a-z0-9_]{1,39}(_product)?$
+^[0-9A-HJKMNP-TV-Z]{26}$
+^ds_[a-z0-9_]{1,80}__(targets|rejects)_[a-z0-9_]{1,64}$
+_2k.log_structured.csv
+_metadata.file_path
+_metadata.row_index
+_n long
+_p<i>
+_parts.json
+_pick int
+_right double
+_run int
+_share double
+_top and _pick
+_top double
+a
+a     feature read from a leakage column or a column of the label condition gives the label away
+a 1 bit for each column the set leaves out
+a BlockError's own words and cause
+a Parquet prefix or a lake table
+a SageMaker job's     description becomes its failure reason
+a SageMaker {} version is not served in batch yet
+a block of unknown type sits in it
+a block runs past the end of the file
+a box header is cut
+a change in how many readings a day there are says how the data was kept
+a chunk runs past the end of the file
+a classify recipe compiles to neither a column label nor an event label
+a code in the cube plan is not a code
+a column label reads its own table
+a column or event label is     classify
+a column that has an __h twin is dropped
+a day the series was read
+a day with no reading is missing
+a feature is in watch
+a feature reads outside the history known at the origin
+a features app must return a Spark DataFrame
+a features app reads at most
+a features app reads at most {} rows
+a features app's output has no
+a features app's output has no {} column
+a forecast experiment keeps the table and the main measure of the live version
+a forecast needs
+a forecast needs {} weeks of data
+a forecast recipe needs the place
+a frame does not decode
+a frame does not decode (
+a frame does not decode ({})
+a full run keeps the latest card and moves the     champion on a pass
+a full run under its run id
+a goal condition is 1-
+a goal condition is 1-{} characters
+a leak
+a leakage column or a column of the label     condition would give the baseline the label
+a measure that     fell back reads the baseline
+a media chunk at byte
+a media chunk at byte {} lies outside its media data
+a missing value takes the tree's default side
+a model app must return a scores DataFrame or trees.json bytes
+a model of the objects' own columns alone reaches AUC
+a model of the objects' own columns alone reaches AUC {} (at or above {})
+a model that reads a non-tabular input clears it only when a     metadata-only model
+a more complex one takes over only when its gap     over the one it challenges has a 95% lower bound above 0 on the same resamples
+a multi-class label needs 3 to 50 values
+a multi-class version scores on SageMaker Batch Transform
+a network on CPU Batch Transform)
+a network version is served in batch for a column label
+a never-phone shape
+a null as ""
+a partner supplier
+a phone word or an ID word just before it
+a plan that names one is refused
+a prediction and a score per class
+a program id in the plan is not a program id
+a queued start waits in the job's queue
+a rank recipe names its feature query and its label column
+a reader fills it with 0
+a recipe names its own
+a retrain already ran this week
+a row of
+a row of {} matches {} within {} days of the order
+a score run has no cuts and no judge
+a segment row needs both
+a segment row needs both {} and {}
+a segment runs past the end of the file
+a share is of the entity's rows that hold the same `within` value
+a share near 50% is within
+a share near 50% is within {} points
+a slot run needs a run id
+a slot run passes its own table and the cuts
+a span must have 0 <= start < end
+a span on an object that is not a video
+a tag's values lie past the end of the file
+a text
+a time split needs at least one row with a time
+a top-10% list can hold
+a top-10% list can hold {} positives
+a trip or transaction cell keeps no digest
+a two-value label needs one raw score column per row
+a {} profile needs a key column
+a {} recipe has no export yet
+above the stage's limit of
+above the stage's limit of {}
+access denied
+access was denied
+action_id string
+after 7 tries over about 5 minutes
+after calibration
+against its usual value on a day it is not zero
+against the baseline's
+against the card's 90-day mean
+against the champion's
+all rows
+also gives the     first rows with their features for the parity check
+amazon.nova-2-multimodal-embeddings-v1:0
+amazon.titan-embed-text-v2:0
+among passed candidates
+amount bands
+an AUC of 0.99 or more means a feature likely gives the label away
+an ID word or token
+an app becomes the stage of its outcome only as champion
+an archive is read as it is
+an arm column fails the check
+an error's message)
+an event label its orders
+an experiment runs on column-label and forecast recipes
+an export over the cell cap is judged by judge_big
+an image
+an image directory lies outside the file
+an image directory runs past the end of the file
+an image strip runs past the end of the file
+an object store error that says the object is not there
+and CEAP had estimated it needs about
+and CEAP had estimated it needs about {} GB
+and a forecast judged on them would be judged on missing data
+and a machine that ran out of memory says it was too     small
+and a sentinel code such as 9999 is no reading
+and a transaction cell one day
+and apart from them the text under them (a service's     reply
+and caps the negatives
+and each one left out with its column and rule
+and h_ history only for the amounts and distinct columns it names
+and its raw text stays in the job's log
+and keeps its tokens for the ledger
+and no label
+and no new labels arrived
+and one with no value or one value in the train window tells it nothing
+and per-bucket sums for resampling
+and reads what the app wrote
+and records that share
+and refuses a column derived from the label
+and refuses with the counts when fewer than 2 remain
+and text     facts for text
+and the     newest time before them
+and the columns each measure reads
+and the fit it returns carries the spread the bar is read in
+and the lake tables are where lists are kept and read
+and the memory     record
+and the monitor does not build goal examples yet
+and the positives and negatives in each top share of rows     (curves.take_top)
+and the source rows it     came from
+and the split used
+and the sum goes through the logistic
+and the test window with no label
+and the top-label calibration error
+and this machine has
+and this machine has {} GB
+and this one has
+and this one has {}
+and what the app run did
+and when the train window still does not fit
+and whether it     sits inside an ID token or touches letters
+and writes what came back to block-out/
+and writes what the event lane needs to give the same row the same score
+and wrote what the event lane reads
+and {} media columns
+anomaly:rows
+any missing
+apart
+application/json
+application/jsonlines
+applied to the test window
+are columns the load writes
+are listed as features
+are never features
+are the test set
+array({})
+array<string>
+as
+as Bedrock job names and S3 folders take them
+as Go does
+as a Spark column
+as a column label's do
+as are the label
+as deep/infer.py joins a record's columns
+as in learn
+as its whole number
+as measures `<prefix>_<category>`
+as on the per-row path
+as rank_average and     Ranked.auc
+as recipefeatures.HistoryItem reads them
+as the Go calibrator reads it
+as the finder does
+as the practice scores build them
+as the program train workflow's features step     does
+as the scorer reads the same     file
+as train.job.score_auc)
+as training samples) and its AUC measured exactly on every test row
+as {}
+asks Bedrock to name a group from at most 5 examples
+async embedding
+async embedding {}
+async embedding {} {}
+async segmentation for long video
+at its 25th
+at its time limit
+at least
+at least 2 are needed (
+at least 2 are needed ({})
+at least 256 MB each
+at least one
+at least two
+at least {}
+at most one each
+at most rows train rows
+at the same daily budget
+attribute_exists(pk)
+attribute_not_exists(pk)
+auto-train is off
+b ON a.customer_zip_code_prefix = b.customer_zip_code_prefix AND a.customer_id < b.customer_id WHERE levenshtein(a.customer_city
+b.customer_city) <= 2
+bad slot app
+bad slot app {}
+band and extra key of one row for its shape
+band models on
+band {} lags must reach back at least {} days
+band {} reads 3 lags
+base_score {} is not between 0 and 1
+batch Transform
+batch Transform returned
+batch Transform returned {} rows for {} sent
+batch Transform {} ran past {} hours and was stopped
+batch files for large sets
+batch must be 1 to
+batch must be 1 to {}
+beat it by a gap whose lower bound is
+became the champion
+because
+because the cube keeps no key
+because {}
+bedrock calls
+bedrock-runtime
+before sampling
+below {}
+best single feature
+best single feature {} has AUC {}
+best.guess
+binary:logistic
+bins ordered by     score ascending
+birth date codes
+block declares no side input
+block has no output of
+block-apps
+block-in/
+block-in/{}/{}/in.json
+block-out/
+block-out/{}/{}/out.json
+booster is a trained band model that predicts and can be saved and loaded again
+booster.json
+both run in one Glue job under the slot role
+box runs past the end of the file
+brier skill
+build_base is the shape's base grain
+builds every feature in one window pass over all rows of the version
+built by today's feature code
+built from the train output it already has
+built in the CEAP namespace
+but
+but a scores-only model cannot score a new version
+but its gap over
+but its gap over {} on {} has a lower bound of {}
+but the data it read needed more memory than that machine has
+but under half of
+but under half of {} objects are one kind
+but {} of {} objects found no image or video
+buyer region
+buyer's earlier orders
+buyer's earlier reviews
+buyer's earlier written reviews
+by the first 8 hex digits of the row id
+byte limit for reading an image whole
+bytes
+bytes fill no
+c_ category     codes
+calibration PR-AUC
+calibration blocks
+calibration error
+calibration error > 0.05
+calibration error is over a fifth of the base rate
+calibration error {} > {}
+calibration error {} > {} after calibration
+calibrator.json
+call dropped on cell {cell} after {n} seconds
+calls the app's run(rows
+candidate
+candidate failed on a raw error
+candidates
+candidates on the same test rows
+candidates simplest first
+candidates.check_scores on Spark frames
+cannot embed
+cannot embed {}
+cannot list
+cannot list {}
+cannot load
+cannot load {}
+cannot read
+cannot read the
+cannot read the goal condition near
+cannot read the goal condition near {}
+cannot read the whole file
+cannot read the {} header
+cannot read the {} of this {} {}
+captured_at timestamp
+card numbers with a valid Luhn check
+card_profiles reads the rows
+cards and customers from the table
+catalog entry
+catalog entry {}
+catalog-fill
+categories and the columns CEAP refuses
+ceap-anomalies-labels
+ceap-anomalies-pick
+ceap-anomaly
+ceap-block-app
+ceap-brain
+ceap-checks
+ceap-cube
+ceap-embed
+ceap-evaluate
+ceap-export
+ceap-features
+ceap-gaps
+ceap-ingest
+ceap-judge
+ceap-logs
+ceap-logs-repeat
+ceap-monitor
+ceap-objects
+ceap-outcome
+ceap-outcomes
+ceap-personal-probe
+ceap-profile
+ceap-profile-kinds
+ceap-profiles
+ceap-recipe
+ceap-recipe-lists
+ceap-replay
+ceap-rollup
+ceap-score
+ceap-serve
+ceap-slot
+ceap-status
+ceap-taxi-load
+ceap.label_column
+ceap.objects
+ceap.objects.file_columns
+ceap.objects.type_column
+ceap.objects.uri_column
+ceap.outcomes
+ceap:model-version
+ceap:recipe
+ceap:serve
+ceap_jobs.logmine
+ceap_jobs.profile
+ceap_jobs/profile/kinds.json is missing from the jobs library
+cell {cell} heartbeat ok in {n} ms
+cell {cell} load at {n} percent
+cells
+challenger_chance double
+challenger_version IS NOT NULL
+challenger_version int
+champion and labels must cover the same rows
+champion_chance double
+champion_version int
+chance
+chance double
+changed from
+check for leaks
+checked on the export it actually reads
+checks a slot app's output and judges it
+checks that the export used the split rule
+chunk fails its checksum
+chunk runs past the end of the file
+class
+class meets 500 train and 100 test rows after folding small classes into
+close to average
+code mix
+collect
+collect reads them
+column
+column {} has kind {}
+column {} in the cube plan is not a column name
+column {} in the {} plan is not a column name
+column_name string
+columns
+columns after the leak check
+columns that are not numbers or categories
+columns)
+columns.json
+complete_end is the last day the data is whole
+concat_ws('-'
+confidence double
+content_sha256 string
+copied beside CEAP's labels
+copied from S3
+cost double
+could not assume role
+count
+count(*) AS n FROM
+count(*) AS n FROM {} WHERE run_id = '{}' GROUP BY arm
+counted     in Spark
+counted only
+counts do not match
+counts of positives and negatives per distinct score
+counts of the test rows by (model bin
+counts only
+counts the windows from the label and time alone
+ctx)
+cue words are read before the whole run (cue_at)
+curves.curves_of_scores from two sorted passes
+customer ID
+customer_profiles reads one row or more per customer
+cut1_in -> cut1_feat
+data_version int
+dataset id
+dataset id {} must match {}
+date '{}'
+dates
+day (YYYY-MM-DD)
+day date
+day of the week
+day string
+day type
+days ahead
+days earlier
+days from purchase to delivery
+days have no label yet and are left out
+days late against the promised date
+days of follow-up
+days of the order
+days since the buyer's last order
+days since the key's previous row
+decider string
+decimals
+delivered AND NOT reviewed
+delivered boolean
+delivered in
+delivered in {} to {} days
+did not complete
+digits and _
+digits and dashes only
+dims int
+distinct and
+distinct days among
+distinct {} of the key in the last {}
+distribution-mode
+does not exist
+does not match its pin
+download UCI Online Retail II as one CSV
+drift.json
+drift:chance
+drifted (PSI over
+duration
+dynamoDB left
+dynamoDB left {} online items unwritten after {} tries
+each     bin's mean chance and label rounded to 4 places
+each at the middle of its cumulative weight
+each band reads exactly three lags
+each bin a block of tied scores
+each group's size and the measures its centre sits furthest above and below the average on
+each history key's rows within the longest window of its newest row
+each is its key's newest row
+each kept value of one rule
+each on the     values and days the scan reads for that series
+each row is a reading
+each span averages the segments that overlap it
+each split compares float32 values
+earlier orders
+earlier written reviews
+else CEAP's unexpected-error sentence with the error's text as the cause
+else a gradient
+else a plain or grouped number
+else the repo's own
+email addresses
+embedded_at timestamp
+embeds small sets and long video itself and writes batch files for large sets
+empty_by_value counts each empty column by month and by each value of a small column
+empty_when counts each empty column by the values of other columns
+entities in both train and test
+entity string
+entity_key string
+envelope.json
+equal-count bins of rows ordered by chance (ties by row id)
+event time) so a renamed table splits the same way
+events.json
+events/second/
+every entity gets a `rows` measure
+every group key sits in one window and
+every manifest row needs a
+every manifest row needs a {}
+every order an event label scores
+every population row of a column label
+every population row with the text columns the network reads
+every value read is in history
+every window and score file stays a Spark frame
+exact AUC from a sorted pass
+exact on every row
+exactly
+examples and
+examples from
+examples lack
+exit code
+exit code:?\s*(\d+)
+expected double
+exported {} labelled rows of {} for SageMaker
+extra
+facts of one column
+facts.json
+failed checks
+fails a model whose test AUC is 0.99 or more
+fails the app when a row before a cut has other features than in the full run
+fanout-enabled
+fare and card
+feature columns
+features and the export lists
+fewer than {month} full months and {week} full weeks of data
+fewer when the sample is     small
+field string
+file columns of the object load are not events
+file suffix
+fills the cache and writes the e_ vectors
+find_repeats finds append partitions with the same counts by level and template
+first order
+fit -> scores
+flag_days is the one rule that marks a day unusual
+flagged on this data version only
+folder and folder depth
+folders)
+folds the rest into one other class kept     only if it meets the same minimums
+for SageMaker
+for a     hash split
+for a label
+for block
+for each label kind a     classify recipe compiles to
+for each score     column of a class
+for groups
+for readings
+for tests and for a stage with no lake
+for the card when auto-train is off
+for the entity kind     with the most entities
+forecast and baseline totals over every series per step
+forecast trial on
+forecasts at the panel's last step with the band models a train run saved
+format
+frame rate
+fraud rate in the train window and distinct
+free text
+freight as a share of the price
+frequency codes of each category
+from /proc
+from a zip or a folder alike
+from counts per score bin ordered from the highest score down
+from its embeddings
+from the highest score down
+from the one file the Go recipe filer and checks read too
+from the outcome's pinned version
+from_quantiles turns quantiles at GRID into one centroid per quantile with weight
+function {} is not on the allow list
+gain at budget over the champion
+gain at budget over the champion {} < {}
+gain at budget over the champion {} >= {}
+gains
+gap between the predicted and the observed rate over 20 chance bins
+gap between the top label's chance and how often it is right
+gap low
+gap low {}
+gap not above 0
+gap over the default
+gap over the default {} to {}
+gap run started
+gap share
+gap share {} must be above 0 and at most 1
+gap {} to {}
+gap_id string
+gapsFound was not sent
+gate numbers on the full test window and their 95% bounds from multinomial resamples of the     cells
+gives each kept row the weight that restores its window's true counts
+goal {} has no label
+goal {} has no order key
+goal {} needs a horizon of 1-{} days
+goes to async segmentation
+grain to 256 MB
+grain_points is one value per entity
+grid_weights puts one centroid on each quantile
+grouping_id() AS _g
+groups
+groups agree at ARI
+groups agree at ARI {}
+groups agree in
+groups agree in {} of rows across split seeds
+groups found from the tabular columns alone
+groups have rows in more than one window
+groups keeps
+groups need at least
+groups need at least {}
+groups of
+groups stay on the executors
+groups with sizes and up to 5 examples
+halves agree on
+halves agree on {}
+handover from cell {cell} failed with cause {n}
+has AUC
+has a lower bound of
+has a value that is not a code
+has kind
+has no label
+has no measure
+has no order key
+hash and time checks run in Spark
+hashes and looks values up in the cache
+header is cut short
+here the job measures the export's own rows from the parquet footers and the machine's own memory
+history counts     and features an event label builds from its plan
+history keys and
+holds S3 URIs
+holds no .xlsx workbook
+holds no items list
+hour
+hour and day
+hour and day cube of a trip table
+hour int
+hour of the day
+hourly ride shape
+hourly shape and level mix
+hours and was stopped
+how a request is built and read
+how common the
+how common the {} value is
+how many row_id values appear more than once in one window
+how many rows
+https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip
+https://raw.githubusercontent.com/logpai/loghub/dd61d0952749ee7963bde24220d1be5ede023033
+https://s3tables.{}.amazonaws.com/iceberg
+https://zenodo.org/records/8196385/files/HDFS_v1.zip?download=1
+https://{}.console.aws.amazon.com/cloudwatch/home?region={}#logsV2:log-groups/log-group/{}
+hyperparameters.json
+ids.json
+image data and an end chunk
+image or video column holds
+in -> feat
+in a subnet with no internet
+in any country
+in each
+in one pass over grouping sets
+in outcome
+in standard deviations
+in the
+in the Go ledger's bedrock.<model>.in/out/nanoUsd/tries fields
+in the cube plan is not a column name
+in the cube plan is not a rule
+in the full run but
+in the job's     region
+in the last day
+in the profile plan is not a measure name
+in the train window
+in the window its seeded hash names
+in the window's order
+in total or per week of its span
+in words by its kind
+inference.py
+ingest needs --manifest_uri
+inject_one plants one spike on a day of a series and asks the scan's own rule whether     it flags that day
+input rows
+input.jsonl
+inputs of
+inputs of {} drifted (PSI over {})
+inside the horizon
+interval 1 day)) AS partition_day
+invokeModel for small sets
+is below
+is far above
+is far below
+is left (
+is left out because
+is not a ULID
+is not a column name
+is not a cube shape
+is not a file contract
+is not a profile kind
+is not a rollup or status table
+is not a run id
+is not a run snapshot
+is not a score table
+is not a target list or rejects table
+is not allowed
+is not an entity noun
+is not between 0 and 1
+is not in the table
+is not known
+is not lower-case letters
+is not on the allow list
+is not one Bedrock reads
+is not one of
+is required
+it beat the default (
+it beat the default ({})
+it beat the default ({}) and is now the stage of this outcome
+it builds every population row with today's feature code and the version's own frequency codes
+it declares
+it declares {} x {} pixels
+it did not pass the gate against the rule
+it does not hold a header
+it downloads the bundle pinned by its SHA-256
+it finds "not set while X is v"
+it forecast
+it forecast {} rows for the practice day {}
+it gave no reason
+it has
+it has no image data
+it has no image data between its header and its end marker
+it has no trailer
+it has no value or one value in the train window
+it has {} rows
+it holds no frames
+it holds no image
+it holds no image data
+it holds no media data
+it is
+it is a leakage column
+it is also among the series' rarest days
+it is never written to the cube
+it is {} bytes
+it learns from a share of the train rows that does fit
+it may add at most
+it may add at most {}
+it names no image strips
+it names no media chunks
+it needs
+it needs {}
+it needs {} of each
+it passed
+it passed the gate but did not beat the default (
+it passed the gate but did not beat the default ({})
+it passes the gate against the rule and its gap over the default has a lower bound above 0
+it reads its run's slot input and writes its own output
+it returns a scores frame or a trees.json model
+it then starts the block app job
+items in the order
+its
+its     lower bound from Poisson resamples of BUCKETS row buckets
+its business role is text
+its counts are of that sample
+its cumulative midpoint on that quantile
+its entity key and label time first
+its header says
+its header says {} bytes
+its image data does not decode
+its image data does not decode (
+its image data does not decode ({})
+its image data does not decompress
+its image data does not reach the end marker
+its image data holds
+its image data holds {} bytes
+its job stopped on an error CEAP did not expect
+its machine
+its model is the champion
+its pixels need
+its pixels need {} bytes
+its robust z is above the bar and
+its rows
+its segments are broken
+its size needs
+its stored trees.json and calibrator score the     export's test window with today's score_rows
+its training job failed
+its training job stopped with exit code
+its training job stopped with exit code {}
+its {} box runs past the end of the file
+its {} chunk fails its checksum
+its {} chunk runs past the end of the file
+its {} structure is cut short
+join name
+join name {} must match {}
+join per
+join per {} needs a time column and is week or total
+joined from the source table as     the export did
+joined_counts counts each joined table's rows per key
+judge_step.binary_scored
+judge_step.check_split with the group
+judge_step.fold_of with the class counts from Spark
+judge_step.gap_fn on Spark frames
+judge_step.glue_rescored kept in Spark
+judge_step.judge_all for an export over the driver's cell cap
+judge_step.judge_forecast
+judge_step.judge_multiclass on Spark frames
+judge_step.key_metadata on a Spark frame
+judge_step.metadata_auc with the model trained on at most TRAIN_ROWS train rows (a seeded     sample
+judge_step.multiclass_baseline
+judge_step.multiclass_probs
+judge_step.rank_measures
+judge_step.rule_columns on a Spark frame
+judged by the main measure's WAPE gain over last week's pattern
+judged no candidate
+judged {} candidates on the same test rows
+judges every candidate
+k-means on unit vectors with k from 2 to 8 picked by silhouette
+keeps each class with 500 train and 100 test rows
+keeps every positive of train and calibration
+keeps the calibration window whole and streams the test window
+key text
+keyed by entity key and label time
+keyed by its entity key
+keys miss
+kind
+kind string
+kind {} is not a profile kind
+kinds.json
+known
+known_gaps.json
+label
+label column
+label column {} may not be a profile measure
+label_time and score (a number)
+labelled action rows of program
+labelled rows
+labelled rows of
+lags must reach back at least
+lakeAt = :a
+lakeHoldout = :h
+lakeSent = :s
+lakeTreated = :tr
+last
+last error log
+last {} to {} days earlier
+leaf values are summed as float32 onto the base margin
+leakage columns
+leakage columns {} are listed as features
+learns one outcome from its feature table
+left out (
+less than the baseline
+letters
+lies outside its media data
+lingua-language-detector==2.1.1
+link {iface} down on cell {cell} after {n} seconds
+link {iface} up on cell {cell}
+link_time reads each row's time from its linked row
+lists no files
+log mining may give a few rare lines a new template id in a later run
+log-loss skill
+loghub 2k samples
+long video to async
+low-score-risk
+lower bound
+lowest chance first
+lý Thường Kiệt
+macro AUC
+macro AUC gap of candidate a over candidate b on the same rows and resamples
+macro AUC gap of the first `classes` columns over the next `classes` on the same Poisson     resamples of buckets
+macro one-vs-rest AUC gap
+macro one-vs-rest AUC gap and log-loss skill over     the baseline with 95% bounds from paired resamples
+mad double
+made version
+made version {} the champion
+made {} examples from {}
+made {} groups of {} {}s
+made {} labelled action rows of program {}
+made {} order examples from {}{}
+magic bytes
+magic bytes the object load read
+manifest columns
+manifest columns {} are columns the load writes
+manifest {} is not a run snapshot
+manifest.json
+mann-Whitney AUC per draw and column from weighted bin counts (
+mapreduce.fileoutputcommitter.marksuccessfuljobs
+masked boolean
+masks.json
+may not be a profile measure
+measure
+measure for a forecast
+measure varies
+measure {} in the profile plan is not a measure name
+measured on the train window only
+measured only then
+measured.curves
+media columns
+median length
+median length {} characters
+merge compresses many cells' centroids back to one centroid per GRID step
+meta.json
+metric {} has no measure
+metrics.json
+millions of cells over years of data
+minutes
+model health of
+model health of {} changed from {} to {}
+model/calibrator.json
+model/trees.json
+model_id string
+model_version int
+models/brain
+models/{}/{}/sagemaker
+models/{}/{}/serving.json
+more memory
+more than invoke_max values (and at least Bedrock's 100) to     batch
+most first
+most recent first
+multi:softprob
+must be
+must be a boolean
+must be a number
+must be above 0 and at most 1
+must be at least
+must be at least 1
+must be at least {}
+must be one of
+must be one of {}
+must be {}
+must be {} for block {}
+must match
+name a number or category column in the features block
+name the group in at most 5 plain words
+name_orig
+named by an experiment's setup or by the features block
+names a unit that is not in the input
+names format
+names the app's table for an input
+need
+need 500)
+need {}
+need {} and {}
+need {} in each
+needs
+needs a horizon of 1-
+needs a reviews table
+needs a time column and is week or total
+needs {} weeks of data
+negatives
+never a     gap the scan fills
+never collected to the driver
+never the app's
+never the raw service text
+never the raw value
+never which rows
+new labels
+night share and a flag share
+no
+no JVM in the Spark session
+no S3 client to read
+no S3 client to read {}
+no Secrets Manager client for the personal key
+no baseline
+no candidate of
+no candidate of {} passed
+no candidate was judged
+no embedded segment overlaps
+no embedded segment overlaps {}-{} s
+no feature is left
+no feature moved beyond noise
+no forecast
+no frame decodes
+no frame decodes {} of the way in
+no frame of it decodes
+no groups
+no header row
+no input PSI over 0.1
+no key
+no label is set yet
+no labelled example falls in the test set of version
+no labelled example falls in the test set of version {}
+no labels for this outcome
+no metadata columns to rule out a leak
+no new labels within the label horizon
+no object under the prefix could be opened
+no objects
+no objects under
+no objects under {}
+no output
+no personal
+no personal {}
+no profiles
+no reading is kept on most days and stays above zero
+no recipe job code runs the
+no recipe job code runs the {} block
+no recipe target code for purpose
+no recipe target code for purpose {}
+no recipe train code for purpose
+no recipe train code for purpose {}
+no reference from an older data version
+no rule
+no split of
+no split of {} {}s into {} to {} groups keeps {} in each
+no split of {} {}s keeps 20 in each group
+no time column
+no time column parses for 99% of sample rows
+no time column{}
+no unusual days or entities
+no {} has a row
+no {} in {} or the tables it joins
+no {} measure varies
+non-empty values
+none for a run with no label (classes 0)
+none readable
+none was judged
+none when the series     covers under half of its span
+not
+not     scale_pos_weight
+not Found
+not above 0
+not an image or video by its first bytes
+not authorized
+not calendar days
+not csv or parquet
+not delivered when reviewed
+not every windy one
+not installed
+not the
+not the {} its size needs
+not what it measures
+not zero
+not {}
+noun {} is not an entity noun
+np.dtype[np.bool_]]] | None
+np.dtype[np.float64]]
+np.dtype[np.int64]]
+np.ndarray[tuple[int]
+nulls and distinct counts read every row
+objects are one kind
+objects found no image or video
+of each
+of examples by label time train
+of goal
+of groups
+of its
+of rows across split seeds
+of the key in the last
+of the train split fit the calibration
+of the version's features
+of the way in
+of this
+of which a job counts on
+of which a job counts on {} GB
+off by
+off by {} less than the baseline
+oldest first
+olist_contacts.csv
+olist_orders.csv
+on CPU Batch Transform (
+on data     that already holds what happened
+on frames that carry _y
+on removed
+on the feature rows     the target block wrote
+on the rest of the     text
+on the retrain's own test split
+on the whole sample
+once
+one class's scores sorted once into tie groups
+one feature table for both sides
+one list draws all three
+one long row (entity_key
+one model's tries
+one partition in a fixed row order
+one pass over the distinct scores from the highest down
+one per class named by the class or by its place in the class list     (score_<i>)
+one per half of the sample
+one row per content hash and model in the family's Iceberg table
+one row per entity and measure into `ds_<id>__profiles`
+one row per input row
+one row per row_id
+one segmented async call per object
+one trial
+one value to embed
+one-vs-rest isotonic per kept class on calibration
+online items unwritten after
+online-retail
+online_retail.csv
+online_retail_II.xlsx
+only column outcomes are built in 44c
+only summaries whose size does not grow with the rows reach the driver
+only the clock of
+only the clock of {} is left ({})
+only xgboost and finetune versions are
+only {} class meets 500 train and 100 test rows after folding small classes into {}
+open boolean
+or '' for the clock
+or '' when it has one
+or --source_uri with --format
+or -1
+or a phone less its edge groups
+or a reading's day mean
+or a span cut from one
+or a span of a video object
+or a token that switches between letters and digits 3 or more times
+or add a text or object input
+or before it ended
+or judges its output
+or less
+or letters around a number that is not a phone
+or more
+or none for a two-value label
+or object
+or one column (raw or score) for a two-value label
+or ship it beside the job
+or tail for a reading that is zero on most days
+or the container's limit when that is lower
+or the overall train shares
+or the overall train shares when the table has no category column
+or the row kind it is     scanned as instead
+or the same value on every row
+or the tables it joins
+or the train window's class shares when there is none
+or to the last date if not left
+order examples from
+order price
+ordered before
+orders from the last
+orders from the last {} days have no label yet and are left out
+orders up to
+org.apache.hadoop.io.LongWritable
+org.apache.hadoop.io.Text
+org.apache.hadoop.mapreduce.lib.input.TextInputFormat
+org.apache.iceberg.aws.glue.GlueCatalog
+org.apache.iceberg.aws.s3.S3FileIO
+org.apache.iceberg.spark.SparkCatalog
+org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+other ones
+out of memory
+out of the union table's columns
+outcome models are judged on the newest test window at relearn
+outcome of a treated action
+outcome {}
+outcome {} is not known
+outcome {} needs a reviews table
+outcome.fit_isotonic with block edges from Spark quantiles (each within EDGE_ERROR of its     rank) and exact block sums
+over 20 chance bins weighted by     their rows
+over fold resamples
+over last week's pattern
+over the
+over the {} byte limit for reading an image whole
+over the {} pixel limit for decoding an image
+pairs CEAP's rows with the app's features on keys that name one row on each side
+pairwise gap on the same test rows
+parity/rows.jsonl
+part_spans is the first and last time of each append partition
+passed all label checks
+passed the features contract check and added
+patterns.json
+paysim.csv
+pd.Index[str]
+pd.Index[str] | None
+pd.Index[str]] | str
+pd.Series[float]
+pd.Series[float] | None
+pd.Series[pd.Timestamp]
+pd.Series[str]
+peak resident memory in MiB of this Python driver and of the driver JVM
+per model
+per test row the train class shares within the category     column that fits train best (add-one counts)
+per-class isotonic on calibration
+per-group sums from a sorted pass
+percentile_approx({}
+phone numbers
+pickFinders builds it from the shape and the roles of milestone 44b and passes it as `--plan`
+picked by a seeded hash of the row id
+picked by row id
+pixel limit for decoding an image
+pixels
+pk = :pk
+pk = :pk AND begins_with(sk
+place and band
+place_hour_only empties a column the place_hour_day grain does not hold
+place_id writes a zone id read as a decimal
+plan is not a column name
+plan.json
+points
+positives
+positives and
+positives and negatives in the top share of rows of bins ordered from the highest score down
+predicted and truth need the same lines
+predicts on every row with a pandas UDF
+prepare
+prepare masks
+product category
+product description length
+product name
+product photos
+profile builders
+profile needs a key column
+profiles of
+profiles of {} {}s over {} measures
+program id
+program id {} must match {}
+program string
+program {} does not exist
+program {} version {} does not exist
+puts half the bin edges at row quantiles and half at the positives' quantiles
+python -m ceap_jobs.data
+quantile reads a quantile from centroids
+r_ numbers
+raised an error
+ran on
+ran past
+ran past its time limit of
+ran {} forecast trial on {} zones for {} USD
+ran {} trials on {} sampled rows for {} USD
+rank average of
+rank average of {} against the card's 90-day mean
+rarest_bar is the score a reading day needs to be among the series' rarest 1 in 500     days
+rate exceeded
+raw category text or app column
+read alone
+read from its rows
+read {} candidates
+read.parquet.vectorization.enabled
+readable_metrics.`{}`.null_value_count
+readings are a series on the days it was read
+reads 3 lags
+reads a trees.json and predicts chances for a float32 matrix
+reads and appends the cache table through Spark
+reads history columns
+reads the input copy CEAP wrote for this run
+reads the saved band models of a model version and forecasts at the flow's origin
+reason IS NOT NULL
+reason IS NULL
+recall at 0.5%
+recall at 0.5% gap
+recall at 0.5% {} vs {}
+recall in the top budget share of rows
+recipe has no export yet
+reference-sample.json.gz
+refused here when no feature from the data is left
+refused when a window still repeats a row_id or has no rows
+refuses a bundle whose bytes do not match the pin
+refuses any step after the origin
+reg:squarederror
+renormalised
+repeated or not finite score fails the candidate with the counts
+repeated or not finite score fails the candidate with the same counts
+repeated row_id values in one window
+replay model AUC
+replay model AUC {} is below {}
+replay/{}/model.json
+replay_origin is the last day a replay knows
+reply with the name only
+report.json
+research or academic use only
+result.json
+result_id string
+retail_catalog.csv
+retired version
+retired version {}
+retrain with replay
+review-request
+review-writer
+reviewed boolean
+rollup_digests builds each rollup's digests from the rows
+row keys appear twice
+row sample
+row string
+row {}
+row {} names a unit that is not in the input
+row {} writes features for a unit twice
+rows
+rows _q<i>
+rows _y
+rows are series-major over steps
+rows for
+rows for the practice day
+rows in one bin count as tied
+rows of
+rows of a JSON Lines object
+rows of a unit of the input
+rows of the same key in the last
+rows of the same key in the last {}
+rows per bootstrap bucket
+rows repeat a row id another row already has
+rows scored twice
+rows sit in a window their hash does not name
+rows that repeated a row_id were removed
+rows that share an entity key and label time collapse to the one whose     values hash lowest
+rows to check batch against event
+rows whose label folds into a kept class
+rows with SageMaker model version
+rows {} must be at least 1
+rule and label
+rule bin)
+rule {} has a value that is not a code
+rule {} in the cube plan is not a rule
+run id
+run id {} is not a ULID
+run id {} is not a run id
+run secret
+run secret {} lacks {}
+run_id string
+runs :one
+runs a code app that fills one recipe block
+runs a features app from the recipe job and joins the columns it writes onto the feature rows
+runs a stage app under the slot role
+s
+s and was stopped
+s keeps 20 in each group
+s3://{}/athena-personal/{}/
+s3://{}/{} holds no items list
+s3://{}/{}/trees.json
+sageMaker could not use
+sageMaker could not use {} {}
+sageMaker has no room for this job in the account's quota
+sagemaker/{}/serve/{}
+sagemaker/{}/{}/target
+same_copy is two template count vectors that agree on at least 99.9% of their rows
+sampled rows
+sampled rows for
+sampled values are
+scan_tail flags the rarest 1 in 1,000 days of a reading that is zero on most days
+score bin and positive (y is that class)
+score double
+scored {} of {} {} rows
+scored {} orders up to {}
+scored {} rows with SageMaker model version {} and wrote what the event lane reads
+scored {} rows with SageMaker model version {} on CPU Batch Transform ({} minutes)
+scored_at timestamp
+scores a new version through a features-app champion
+scores a trees.json file the way the Go event scorer reads it (services/internal/models/registry)
+scores are not finite numbers
+scores delivered orders without a review
+scores every population row of the pinned version with the champion and writes the score     table and its drift
+scores every row with the trees as the Go event scorer reads them
+scores have no
+scores it (trees here
+scores name no
+scores open orders
+scores the test window one file at a time
+scores/calibration.parquet
+scores/chance.parquet
+scores/test.parquet
+see patterns.json about
+segments.json
+send_status
+sending back what DynamoDB left unprocessed
+series and the raw measure columns of the grain
+series_values are the values and days a group is scanned on
+service limit
+services/internal/ingest/personal
+services/internal/models/modelrecipe/contracts
+set {} or ship it beside the job
+set_id is Spark's grouping id of one set
+sets each row's top chance and shares the rest among the other classes in their own ratio
+sets the body and keeps the item's other attributes
+setting-{}.json
+shape (buckets
+shape {} is not a cube shape
+shape_keys is the place
+shares     then and now
+shares is each category's share of the entity's rows
+shifted so the full-data binned gap sits on the exact gap
+shipped from
+shipped from {}
+short values
+simplest first
+simulator.amazonses.com
+size
+sketch binary
+slot-input
+slot-judge
+slot-models
+snapshot-id
+so     "((21) 3456-7890)" and "(tel
+so Ask CEAP and the analyst cannot read it
+so CEAP does not look for one
+so CEAP trains nothing for this outcome
+so PR-AUC holds near the top
+so SageMaker stopped it
+so Spark's quantile sketch and partial sums meet the rows     the same way every run
+so a batch row and the same row sent as an event get the same score
+so a check can send them through     the lane
+so a digest per cell costs more than the     rest of the cube
+so a finder can keep only entities with enough rows
+so a heavy-tailed series flags only its rarest days
+so a key     two rows share never scores twice
+so a part of it keeps the run's cue
+so a rerun keeps the     same rows
+so a sparse or often     negative reading would read as wrong
+so a stored row and the reply agree
+so a value is embedded once
+so a value next to another is still found
+so a zone's     weekday hours sum to 1 and its weekend hours to 1
+so an ID     word before it does not rule it out
+so an app's own except Exception cannot swallow the stop
+so before the origin
+so every resample is a bincount
+so every row of one group lands in one window
+so exact equality misses     a copy
+so it can run again later
+so it is compared on the same rows
+so it is not promoted
+so it made no model
+so it reads later rows
+so it writes the app's copy
+so its network has nothing to read
+so its new versions score through the slot workflow
+so learn reads them as its own
+so no candidate could be judged
+so no domain word reaches the card
+so no model trains
+so nothing learns until a person accepts
+so only its scores stay in memory
+so only the row itself gives an event the     score batch gave it
+so perfect a score is a leak until shown
+so the         judge keeps every window in Spark instead of reading it whole to the driver
+so the app can reach nothing else
+so the app is judged against the rule baseline and against the default
+so the baseline ranks every row the same
+so the bins are not equal
+so the brief names none
+so the export is larger than its rows and columns said
+so the forecast can be read against it
+so the gate's top-label check reads calibrated chances
+so the label is in the metadata
+so the live setting and every trial read the same rows
+so the model reads     one "text" field
+so the next one waits for a person
+so the recipe shows why no model came out
+so the same data always keeps the same row
+so the score block can pick from it
+so the score block picks from this recipe's own model
+so the simpler one stays
+so there is no series to find a change in
+sold in packs of
+sold in packs of {}
+sorted by row id
+source string
+spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs
+spark.sql.catalog
+spark.sql.catalog.{}
+spark.sql.execution.arrow.pyspark.enabled
+spark.sql.extensions
+spark.sql.session.timeZone
+sparse
+speed
+spike_at is the position a planted spike goes to
+spike_recall is the share of planted spikes the scan's own rule finds
+split by a seeded hash (seed
+split by a seeded hash (seed {}) of each row's group
+split by label
+split by time
+splits an app's columns into numbers
+stability
+starts the block app job and waits for it
+state.json
+stays below LEAK_AUC
+steady_series are the readings kept on most days and seldom below zero
+stop above
+stop above {}
+stopped at twice its estimate (
+stopped at twice its estimate ({} s)
+stored feature rows
+string
+structure is cut short
+subject string
+success outcome_query needs outcome.sql
+such as 161.0
+such as an order's purchase date
+such as late rows after an export
+such as the costs the gate wrote
+sums of each column expression per bootstrap bucket
+sums the weights of each bin and orders them from the highest bin down
+t USING incoming_targets s ON t.run_id = s.run_id AND t.unit_key = s.unit_key AND t.arm = s.arm WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+t USING new_outcomes s ON t.run_id = s.run_id AND t.gap_id = s.gap_id WHEN MATCHED AND (s.final OR NOT t.final) THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+t USING replayed_results s ON t.result_id = s.result_id WHEN NOT MATCHED THEN INSERT *
+t_ clock parts
+table columns
+table {} is not a rollup or status table
+table {} is not a score table
+taking a part of the bin that crosses the cut
+targets {} for {} zones over {} weeks
+taxi trip
+taxi_trips.csv
+telco/network/telco_network.log
+telco_cells.csv
+telco_complaints.csv
+telco_network.log
+telco_plans.csv
+telco_sessions.csv
+telco_subscribers.csv
+template_profiles reads the log cube's base grain
+templates.json
+tenure_months is the months from joining to leaving
+test rows
+test rows by true class (rows) and top predicted class (columns)
+test set
+text facts and drift
+text needs at least
+text needs at least {} characters
+the
+the     calendar of the label time alone describes no row
+the     key's length
+the     serving copy keeps the archive's manifest out of the model server's way
+the AUC gap's lower bound is not above 0
+the Batch Transform job
+the Batch Transform job {} did not complete
+the Brier skill score's lower bound is not above 0
+the CSV file to write
+the Glue candidate's trees.json or result.json cannot be read
+the Glue jobs     write nothing new
+the Go encoder writes an empty list as null
+the InvokeModel body
+the PR-AUC gap's lower bound is not above 0
+the SQL output has no
+the SQL output has no {} column
+the SQL reads {{dataset:
+the SQL reads {{dataset:{}}}
+the SageMaker training job
+the SageMaker training job {}
+the SageMaker training job {} failed
+the SageMaker training job {} ran past its time limit of {} minutes
+the SageMaker training job {} was stopped before it ended
+the Step     Functions cause of a failed job (a JSON dump of the SageMaker or Lambda error
+the WAPE gain over the baseline forecast
+the action order
+the active pack marks this column as
+the active pack marks this column as {}
+the app
+the app archive has a path outside its folder
+the app becomes the stage of the outcome
+the app has no entry
+the app has no entry {}
+the app scored
+the app scored {} of {} test rows
+the app {} added {} columns
+the app {} passed the features contract check and added {} of its {} columns after the leak check
+the app {} raised an error
+the app's calibrated chances on every test row
+the app's columns a trial trains on
+the app's install role
+the app's install role {}
+the app's output breaks the contract
+the app's output is checked against     the same contract as in a judged run
+the app's test scores against the default's on the same rows
+the backtest's actual
+the bar
+the baseline     columns
+the baseline forecast the export carries for each row
+the batch input file and the map from record id to content hash
+the batch job for
+the batch job for {} wrote no output under {}out/
+the batch serve job of a SageMaker-trained version
+the best time column
+the best time column {} has {} distinct days among {}
+the block app job did not succeed
+the block job stopped on an error CEAP did not expect
+the block role reads only block-apps/ and block-in/ and writes only block-out/
+the block runner picks the machine with the same numbers (services/cmd/blockrun/smsize.go) from the rows and columns it measured
+the bounds come     from Poisson resamples of BUCKETS row buckets
+the bundle has a path outside its folder
+the bundle of
+the bundle of {} does not match its pin {}
+the buyer orders again within
+the buyer orders again within {} days
+the buyer's earlier orders
+the buyer's earlier written reviews
+the bytes a row's label costs
+the cache key
+the caller names the columns by role (group     key
+the cap is
+the cap is {} USD
+the card keeps the cuts between them
+the card of a Glue version
+the card of one judged run
+the category columns a baseline may not rate
+the category columns and the rule columns
+the cause
+the cause goes to the envelope's cause and the job's log only
+the champion
+the champion model
+the champion's features come from the app
+the champion's features come from the app {}
+the champion's own scores join a later version
+the chance numpy's interp gives
+the chance of each row of x
+the chance the model gave     them and the share that had the outcome
+the class folding of a multi-class label
+the column facts and the embedding_share drift items
+the column name
+the column name says
+the column name says account number
+the column name says birth date
+the column name says {}
+the column name {} is not lower-case letters
+the column names a label condition reads
+the compiled spec as the brain reads it
+the console page of the job's own log stream
+the contract
+the contract check runs here
+the contracts packaged in ceap_jobs
+the copy keeps it so
+the counts a train step needs
+the cube has no calendar day
+the cube holds
+the cube holds {} rows
+the dataset column
+the dataset column {}
+the day the trips were loaded for
+the default features of the slot run's version
+the default stage learns on the same version
+the difference is
+the difference is {} to {}
+the digest returns each grid quantile exactly
+the driver gets a few numbers per partition
+the embed job
+the embed job has no step
+the embed job has no step {}
+the embed job needs --columns name:kind
+the embed job takes
+the embed job takes {}
+the embedding cache
+the embedding spend in the cost ledger
+the exclude column
+the exclude column {} must be a boolean
+the export does not fit the machine even with no train row
+the export does not follow the split rule
+the export got no family
+the export has no embedding columns to group
+the export has no feature from the data
+the export has no rows in the
+the export has no rows in the {} window
+the export has no text column to fine-tune on
+the export holds no baseline forecast to compare with
+the export of the run's windows and how to read its files
+the export still holds
+the export still holds {} repeated row_id values in one window
+the export takes at most
+the export takes at most {}
+the export's rows
+the feature
+the feature {} of {} at {} is {} in the full run but {} with rows from {} on removed
+the features SQL needs subject and event_time
+the features a model may learn from
+the features app of this run
+the features app ran past
+the features app ran past {} s and was stopped
+the features app returned no list of rows
+the features app wrote
+the features app wrote no column
+the features app wrote {} columns
+the features contract check
+the features with no value
+the file goes to the     workers once
+the file has no data rows
+the file holds
+the file holds {}
+the file is empty
+the file is not valid UTF-8
+the file is not whole
+the file type
+the file type .{} is not one Bedrock reads
+the final
+the final {} outcome of a treated action
+the first line has empty or numeric column names
+the flag value in the profile plan is not a code
+the forecast fills a missing day with zero and never forecasts below it
+the forecast starts the day after
+the gate
+the gate {}
+the gate's cells
+the goal condition has unbalanced parentheses
+the holdout (control group) is left out
+the index of the bracket that closes the one at w[0]
+the input
+the input {} lists no files
+the job stops before it reads any rows with a reason in plain words
+the job's logs have it
+the job's logs have the reason
+the job's own log on this stage has its reason
+the job's own log on this stage has the reason
+the job's role
+the job's stream list when it never started
+the judge for an export too large for the driver
+the judge step got no candidates
+the judge step's inputs
+the kind and span of the first kept part
+the kind and what is embedded (masked text
+the label
+the label column
+the label column {} is not in the table
+the label condition reads it
+the label has
+the label has {} values
+the label is observed when the example is made
+the label mean of the k highest scores
+the label rate by
+the label rate by {} in the train window
+the label time
+the labelled rows with their window
+the last 28 days of actions are the test set (the newest 20% when no action is older)
+the last history column
+the launcher holds no right the app does not
+the leak check and the later-window judge run on the joined columns as they run on CEAP's own
+the leakage columns
+the leakage columns and CEAP's own columns
+the leakage columns {} are never features
+the learned scan found no number or code column to learn from
+the learned scan read a sample of
+the learned scan read a sample of {} rows
+the learned scan skipped this version
+the loader checks nothing the app says about itself
+the loader is CEAP's
+the log job needs --personal_key_name to hash IP addresses and emails
+the log-loss skill's lower bound is not above 0
+the machine
+the machine was too small
+the machine's memory
+the macro one-vs-rest AUC gap's lower bound is not above 0
+the manifest
+the manifest {} lists no files
+the manifest {} names format {}
+the mean of the segment vectors that overlap the span
+the media columns and row_id
+the memory rule of a CPU training job
+the metadata-only model's AUC for judge_step.too_good
+the minimum and maximum weigh 0
+the mix of its values is unlike the other rows
+the model
+the model columns a spec builds
+the model file goes to the workers once
+the model version failed its label checks
+the monitor found no labels for this outcome
+the multi-class gate on one test window
+the new version's rows for the champion app
+the newest
+the newest     PATH_POINTS steps
+the newest 15% of the train split fit the calibration
+the newest {} are the test set
+the newest {} of the train split fit the calibration
+the next 20% calibrate and the newest 20% test
+the north warehouse
+the number features an app reads
+the number features of each row under a key hashed with a salt that never leaves this job
+the object's own columns read from its key when the export carries no probe columns
+the oldest
+the oldest 60% of labelled rows train
+the oldest {} of examples by label time train
+the one text the network reads
+the order examples sit beside the dataset as a feature table
+the order the baseline rule gives
+the order's first review has a score of
+the order's first review has a score of {} or less
+the order's first review has text
+the outcome has no category to rate
+the outcome has no champion
+the outcome rate of the category column that best separates the outcome in the train window
+the output has
+the output has more than
+the output has more than {} feature columns
+the output has no feature column
+the output has {} rows for {} input rows
+the output needs entity_key (string) and label_time (a number)
+the paired ARI over the same split seeds
+the planted region is not a plain value
+the point numbers are exact
+the positives' negatives     above them and tied with them
+the prefix must be an s3:// URI
+the profile plan
+the profile rows of the recipe's table at the data block's version
+the profiles job
+the proposed forecast settings against the live ones on one panel and the same     folds
+the raw score columns
+the recall gap's lower bound is not above 0
+the recipe job has no entry
+the recipe job has no entry {}
+the recipe job reads the lake
+the recipe names
+the recipe names {}
+the recipe names {} feature columns
+the recipe names {} feature columns{}
+the recipe's lags per band
+the recipe's purpose from the data block's compiled recipe
+the reference names no test set
+the reference run's groups as bins
+the remedy mode is off
+the repurchase label within a horizon
+the row counts and the counts by level must still be equal
+the rows     carry the peak marks the select block reads
+the rows a share keeps
+the rows an app sees
+the rows with each row_id once
+the rows with the app's columns joined on as r_app_<name>
+the rule baseline changed
+the rule the owner gave
+the rule's class shares
+the run wrote no window export at {prefix}
+the same COST#<family> / DAY# items and ADD fields the Go ledger writes
+the same calls on a dict
+the same file Go embeds
+the same flag on 2 data versions in a row
+the same kinds as services' plain.Scrub
+the same points
+the same split as split_frame
+the same windows and the same test rows in the same run
+the scan and its planted-spike     check both use it
+the score block then reads the outcome table
+the score block's Glue run when the live model trained on SageMaker
+the scores have no column for each of the
+the scores have no column for each of the {} classes
+the scores table needs entity_key (string)
+the search resumes right after a found value
+the segment candidate wrote no ARI numbers
+the send block hands over a manifest under executions/<run>/send/
+the serve job got no serve request
+the serve job takes a classify recipe with a column or event label
+the serve rows lack
+the serve rows lack {} of the version's features
+the serving file
+the share of each class within the category column that fits the train window best
+the share of train rows that fit beside the whole calibration window
+the share of values whose nearest other value is within cosine distance 0.02
+the shared lake holds only the __h hash of a personal column
+the shared personal patterns file
+the shown forecast stays
+the size does not depend on the rows
+the snapshots it names stay the hand-over between blocks
+the source column a feature reads its values from
+the source's own rule flag
+the source's own rule flag {}
+the south warehouse
+the span ends after the clip
+the spec of the label and the table its example rows come from
+the split counts them again on labelled rows
+the stage owner can ask AWS for more
+the stage owner can check that the role exists and trusts SageMaker
+the stage owner can check the job's access
+the stage's logs have the reason
+the state machine runs the batch jobs
+the stored features of every scored row
+the table goes to the personal catalog when the machine says the key is personal
+the table has no category column to rate
+the test files
+the test labels stay in the CEAP namespace
+the test rows by chance bin
+the test rows with the candidate's raw score and its chance from isotonic on calibration
+the test rows' raw score and the chance from isotonic on the     calibration window
+the test set is too small to compare
+the test window has
+the test window has {} positives
+the test window is never sampled
+the time column counts steps
+the time windows overlap
+the top label     recalibrated
+the train and calibration windows as the machine holds them
+the train class shares within the category column that fits     train best
+the train share kept and the job's need
+the train window has
+the train window has {} positives
+the train window has {} positives and {} negatives
+the training data needs about
+the training data needs about {} GB of memory ({} rows of {} columns)
+the training job
+the training machine ran out of memory while it held the data
+the trees are multi-class
+the trees read
+the trees read {} features and the export lists {} other ones
+the units' last rows and the history keys' earlier rows
+the usual
+the usual {} to {}
+the value
+the vector and the tokens of one InvokeModel reply or batch modelOutput
+the version
+the version has no population row to score
+the version scored no population row of this data
+the version {}
+the version's export has no text column
+the whole object when no span is     named
+the whole value
+the window as a Spark frame
+the window export takes a classify recipe with a column or event label
+the window of every row and the split used
+the window's rows with the candidate's raw scores
+the {} block declares no side input {}
+the {} block has no output of {} to read
+the {} fraud rate in the train window and distinct {} in the last day
+the {} header is cut short
+the {} scores have no {} column
+their count per window and how many repeats were removed
+their rollups carry digests from the rows
+their stability
+then every column it may read
+then less 1..n groups (split at spaces and slashes) at the back
+then scored
+then stops the job
+then the     front
+then the mean gap
+then the same pool-adjacent merge
+then the top label's chance     recalibrated on calibration
+then without a trailing 1-2 digit fraction
+these texts fall in one group
+this data has no
+this data has no entity profiles
+this data has no entity profiles to group
+this data has no time column
+this data has no time column and no entity profiles
+this data has no {} measure for a forecast
+this has
+this has {}
+this one is neither
+this recipe has an event label
+this table holds
+this table holds {}
+those the leak check does not suspect
+thr long
+three cut times inside the test window
+tied chances merge quantile edges
+ties at the cut break by     row id
+ties count tie (0.5 is Mann-Whitney
+ties counted as half
+ties keep the rule's order
+time kind
+time kind {} is not one of {}
+time windows do not overlap
+time-based split
+to read
+to under
+today's baseline rule from build_rule on the train window
+today's build_cells and judge_cells on a frame of score
+today's judge_cells with candidate a in the     model slot and b in the rule slot
+today's too-good rule
+too few
+too few delivered orders to fit the replay model
+too few new labels in the newest 30%
+too few records to judge (
+too few records to judge ({}
+too few to tell text
+too good
+too good to be true
+too slow
+top values and charts are estimates from a
+top values and charts are estimates from a {} row sample
+top-10% gain {}
+top-label calibration error
+top-label calibration error > 0.05
+totals
+trailing days under TAIL_SHARE of the     median of the TAIL_DAYS before them are a ragged tail
+train split
+train.job.measure_ece
+train.job.value_at_budget
+train.pt
+trained on
+trained on train and measured on test
+trained on {} sampled rows
+trained the rank model at
+trained the rank model at {} a day
+trained {} band models on {} zones
+trains and judges the rank model at budget against the action order
+trains on lists or a numpy matrix
+trains on orders that got a review
+trains on reviewed orders
+trains only on people CEAP acted on
+trees.json
+trial 1 refused
+trial {} refused
+trials on
+tried.json
+trims a bracket pair around the whole run and an unmatched bracket at either end
+try_cast(trim(`
+try_cast(trim(`{}`) AS {})
+tuple[Fit
+tuple[pd.Series[float]
+two samples agree on
+two samples agree on {} of groups
+two samples agree on {} of groups{}
+type and band
+undeclared read
+undelivered orders first
+under
+under features/<program>/<run day>/
+under the block role
+under {}
+unitKey string
+united Kingdom
+unknown slot stage
+unknown slot stage {}
+unknown step
+unknown step {}
+unless the recipe's own rule names it
+up to
+up to 1,000,000
+up to 200 scored rows with the record an event would carry
+up to {}
+us.anthropic.claude-haiku-4-5-20251001-v1:0
+value at budget against the rule
+value at budget gain
+value at budget gain {} < {}
+value double
+value is
+value string
+value) per entity and measure
+values
+values are too few to group
+varying measures
+vector string
+vectors/{}.parquet
+version
+version and     span)
+version is not served in batch yet
+version {}
+version {} became the champion
+vs rule
+was stopped before it ended
+weekly PSI of the inputs against the training features
+weeks of data
+weighted by their rows
+weighted isotonic fit on up to 1,000 score blocks of the calibration window
+weighting by rows keeps a small     top bin from counting as much as a twentieth of the test window
+what a text
+what a value costs
+what each input kind is embedded with
+what the app says about itself is shown and never used
+what the text around a number says
+what today's rule reads
+whatever order the files were read in
+when not even the calibration window fits
+where a rare outcome lives
+whether a number starts with an international prefix
+whether the export's windows hold more cells (rows times columns) than cell_cap
+which SageMaker shows as the job's failure reason
+which entity a dataset is profiled by
+which has
+which has {} GB
+which have none yet
+which is also a batch record's modelInput
+which keeps the     windows in Spark so the driver's memory does not grow with the rows
+which no ID does
+which no phone has
+which runs the pinned bundle under the block role
+which the run did not join
+whose columns are e.features in order
+whose history the online item holds     whole
+whose windows are sorted by row id
+why an export with no feature from the data refuses to train
+with ARNs     and ids) becomes words
+with CEAP's kept test labels
+with CEAP's own numbers
+with _y the class's place in kept
+with `within`
+with a {}-day horizon
+with backoff
+with counts from joined tables
+with history
+with its person
+with its quoted values taken out
+with its spec
+with no blocks the chance is     the score
+with rows from
+with the chance sums of the     model
+with the forecast's range from each series' 10th to 90th error added up
+with the live XGBoost setting
+with the size used and the size CEAP estimated
+with up to 20     columns of plain names whose values are numbers or empty
+with weights the class balance comes from them
+without a finite score
+words for the baseline built from column roles only
+words like a person's name
+words per value
+write a catalog dataset of a chosen size
+write the seeded dated telco tables and network log
+write the seeded synthetic bank tables
+write the seeded synthetic fixtures
+write.distribution-mode
+write.metadata.metrics.max-inferred-column-defaults
+write.spark.accept-any-schema
+write.spark.fanout.enabled
+write.target-file-size-bytes
+writers.bedrock
+writes a slot run's input
+writes features for a unit twice
+writes items in batches of 25
+writes one score run's target list and rejects into the recipe's lake tables
+writes the app's features beside CEAP's labels and rule columns
+writes the feature table again with the app's columns
+writes the program's labelled feature rows
+writes the reason SageMaker shows for the job
+writes the score table
+writes the slot input of one run in its own namespace
+wrote no output under
+xgboost-model
+yyyy-MM
+yyyy-MM-dd
+yyyy-MM-dd HH:mm
+zhu et al
+zone_profiles reads the trip cube's base grain
+zones and templates are read from the cube
+zones for
+zones over
+{} '{}' is rare
+{} (a name CEAP keeps)
+{} FROM {}
+{} GROUP BY GROUPING SETS ({})
+{} IS NULL OR trim(CAST({} AS varchar)) = ''
+{} USD spent and the next costs about {} USD
+{} WAPE gain
+{} and refuses a column derived from the label
+{} bytes fill no {} grain to 256 MB
+{} days ahead
+{} days {} gain {} over last week's pattern
+{} distinct
+{} distinct and {} words
+{} earlier written reviews
+{} entities in both train and test
+{} examples and {} positives
+{} examples lack {} days of follow-up
+{} file columns of the object load are not events
+{} gave {} bytes
+{} groups have rows in more than one window
+{} has {} distinct days among {}
+{} history keys and {} rows to check batch against event
+{} holds no .xlsx workbook
+{} in outcome {} is not a column name
+{} in the {}
+{} is left out because {}
+{} is not a column name
+{} is not a file contract
+{} keys miss
+{} labelled rows
+{} left out ({})
+{} must be a number
+{} new labels
+{} non-empty values
+{} occupied {}s of {} bytes
+{} of {} objects
+{} of {} of the key in the last {}
+{} of {} rows
+{} of {} sampled values are {}
+{} on {} beat it by a gap whose lower bound is {}
+{} on {} won
+{} or more
+{} positive
+{} positives and {} negatives
+{} ran on {}{}
+{} rows repeat a row id another row already has
+{} rows scored twice
+{} rows sit in a window their hash does not name
+{} rows that repeated a row_id were removed
+{} scores are not finite numbers
+{} scores name no {} row
+{} stored feature rows
+{} string
+{} table columns{}
+{} table columns{} and {} media columns
+{} to under {}
+{} to {} earlier orders
+{} to {} earlier written reviews
+{} values are too few to group
+{} without a finite score
+{} words per value
+{} {} against the baseline's {} (gap {} to {})
+{} {} is far above {}
+{} {} is far below {}
+{} {} is not a run snapshot
+{} {} is not a target list or rejects table
+{} {} of goal {} is not a column name
+{} {} rows {} gaps
+{} {} train / {} test
+{} {}s
+{} {}s with {} varying measures
+{}) AS q{}
+{}.catalog-impl
+{}.ceap.ds_{}__serve_{}
+{}.client.region
+{}.glue.id
+{}.io-impl
+{}.rest.access-key-id
+{}.rest.secret-access-key
+{}.rest.session-token
+{}.rest.signing-name
+{}.rest.signing-region
+{}.rest.sigv4-enabled
+{}.s3.access-key-id
+{}.s3.secret-access-key
+{}.s3.session-token
+{}/booster.json
+{}/calibrator.json
+{}/candidates/{}/scores
+{}/card.json
+{}/columns.json
+{}/features.json
+{}/in/rows.jsonl
+{}/kinds.json
+{}/log-events/{}
+{}/logs/batch={}/copy={}/part-{}.gz
+{}/manifest.json
+{}/metrics.json
+{}/model.json
+{}/model/centers.json
+{}/out/rows.jsonl.out
+{}/parity.jsonl
+{}/probe.json
+{}/report.json
+{}/reports/batch={}.json
+{}/result.json
+{}/score/calibration.csv
+{}/score/validation.csv
+{}/score/{}.csv
+{}/scores/{}.parquet
+{}/segmented-embedding-result.json
+{}/target/manifest.json
+{}/train.csv
+{}/trees.json
+{}/xgboost-model
+{}/{}/{}/bundle.zip
+{}/{}/{}_2k.log_structured.csv
+{}_2k.log_structured.csv
+{}_parts.json
+{}columns.json
+{}events.json
+{}events/second/
+{}ids.json
+{}input.jsonl
+{}part-{}.gz
+{}plan.json
+{}report.json
+{}templates.json
+{}vectors/{}.parquet
+|\b(?:Error|Status) Code:|operation error \w|An error occurred \(|arn:aws|Request ?ID|\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)+(?:Exceeded|Fault|Denied)\b

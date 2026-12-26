@@ -34,7 +34,11 @@ func Failure(s string) string {
 	words, ok := Owned(s)
 	switch {
 	case ok && !Denied(words):
-		words = blankName.ReplaceAllString(Scrub(words), "a $1 with no name")
+		words = Scrub(words)
+		if !Known(words) {
+			return UnexpectedWords("")
+		}
+		words = blankName.ReplaceAllString(words, "a $1 with no name")
 		return Text(strings.ToUpper(words[:1]) + words[1:])
 	case Denied(s) && knownKind(s) == "":
 		return DeniedWords("")
@@ -107,7 +111,7 @@ func Worded(s, step, data string) (words string, raw bool) {
 	w, ok := Owned(s)
 	switch {
 	case ok && !Denied(w):
-		return markOf(s) + Scrub(w), false
+		return Guard(markOf(s)+Scrub(w), step)
 	case knownKind(s) != "":
 		return "permanent: " + knownKind(s) + ".", true
 	case Denied(s):

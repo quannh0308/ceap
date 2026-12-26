@@ -227,7 +227,7 @@ func TestCEAPsOwnWordedFailuresPassThroughUnchanged(t *testing.T) {
 		"BlockError: the train window has 27 positives and 381 negatives; it needs 500 of each": "The train window has 27 positives and 381 negatives; it needs 500 of each",
 		"permanent: the send block has no output of arm to read":                                "The send block has no output of arm to read",
 		"refused: the chain check refused the run before any spend: blocks.target: the target block reads fin_loan version 1, and the current data version of fin_loan is 2; set version 2": "The chain check refused the run before any spend: blocks.target: the target block reads fin loan version 1, and the current data version of fin loan is 2; set version 2",
-		"recipe train candidates did not start: the Compute budget of this stage is used up":                                                                                                "Recipe train candidates did not start: the Compute budget of this stage is used up",
+		"recipe train candidates did not start: the compute budget of dev is reached: 4.00 of 4.00 USD this month; an admin of dev can raise it":                                            "Recipe train candidates did not start: the compute budget of dev is reached: 4.00 of 4.00 USD this month; an admin of dev can raise it",
 	} {
 		if got := plain.Failure(marked); got != want {
 			t.Errorf("%q read %q, want %q", marked, got, want)
@@ -403,7 +403,8 @@ func checkOwnWords(t *testing.T, in string) {
 // TestAMarkedCEAPSentenceWithNoWrappedErrorReachesTheOwnerUnchanged: the `permanent: ` mark stays the mark CEAP's
 // worded errors carry, and a marked sentence with nothing wrapped reads as written (Failure starts it with a capital).
 func TestAMarkedCEAPSentenceWithNoWrappedErrorReachesTheOwnerUnchanged(t *testing.T) {
-	for _, words := range []string{"the run was stopped before it finished", "the run timed out after 6 hours, so it stopped", "the recipe flow failed; open the run to see which step stopped"} {
+	for _, words := range []string{"this run was stopped before it finished. The blocks after the last one shown did not run",
+		"no one approved this run in 7 days, so it expired", "this run's flow failed outside its blocks and recorded no reason"} {
 		if got := plain.Scrub("permanent: " + words); got != words {
 			t.Errorf("Scrub changed %q to %q", words, got)
 		}
@@ -478,5 +479,38 @@ func TestCEAPsEarlierUnmarkedRunSentencesReadAsItsOwnWords(t *testing.T) {
 	}
 	if _, ok := plain.Owned("expired: no one approved in 7 days; {\"Error\":\"x\"}"); ok {
 		t.Error("an earlier sentence with text after it is read as CEAP's own")
+	}
+}
+
+func TestTheGuardTurnsWordsCEAPDidNotWriteIntoTheGenericSentence(t *testing.T) {
+	leak := "Quokka leak marker zv connect refused by wombat"
+	for _, w := range []string{
+		"permanent: the recipe cannot be read: get recipe shop version 1: " + leak,
+		"permanent: the pairs are not stored: get recipe shop: " + leak,
+		"permanent: the accept did not move the live version: get recipe shop: " + leak,
+		`permanent: the block job's output is not JSON: {"block":"data","carry":{"data":"` + leak + `"}}`,
+		"BlockError: the block app job could not start: " + leak,
+		"BlockError: the transform failed: " + leak,
+		"BlockError: " + leak,
+		"permanent: the job failed: dial tcp 10.0.12.7:443: connect: connection refused",
+		"permanent: the job failed: runtime error: invalid memory address or nil pointer dereference",
+	} {
+		got, replaced := plain.Guard(w, "data")
+		if !replaced || strings.Contains(got, "Quokka") || strings.Contains(got, "dial") || !strings.Contains(got, "did not expect") {
+			t.Errorf("Guard(%q) = %q, %v; want CEAP's generic sentence", w, got, replaced)
+		}
+		if f := plain.Failure(w); strings.Contains(f, "Quokka") || strings.Contains(f, "dial") || strings.Contains(f, "nil pointer") {
+			t.Errorf("Failure(%q) = %q", w, f)
+		}
+	}
+	for _, w := range []string{
+		"permanent: the pairs of version 3 are not stored: something it needs was not found",
+		"permanent: the recipe cannot be read: an error CEAP did not expect; the stage's logs have it",
+		"BlockError: the block app job did not succeed; the job's logs have the reason",
+		"permanent: No one approved this run in 7 days, so it expired.",
+	} {
+		if got, replaced := plain.Guard(w, "data"); replaced || got != w {
+			t.Errorf("Guard changed CEAP's own words %q to %q", w, got)
+		}
 	}
 }

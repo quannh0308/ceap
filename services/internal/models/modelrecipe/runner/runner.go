@@ -267,6 +267,17 @@ func markedWords(err error) string {
 	return "permanent: " + CauseWords(err)
 }
 
+// ownerWords is the one gate owner words pass before the runner stores them: CEAP's words when the sentence
+// catalogue knows every fragment, else CEAP's generic sentence, with the original written to the log once.
+func ownerWords(ctx context.Context, req Request, words string) string {
+	guarded, replaced := plain.Guard(words, req.Block)
+	if replaced {
+		slog.ErrorContext(ctx, "owner words CEAP's catalogue does not know; the owner reads the generic sentence", "recipe", req.Input.RecipeID,
+			"run", req.Input.RunID, "flow", req.Input.Flow, "block", req.Block, "op", req.Op, "error", words)
+	}
+	return guarded
+}
+
 // logCause writes a block job's own failure cause, which its output keeps apart from its words, to the step's log
 // once, with the run, block and op.
 func logCause(ctx context.Context, req Request, e *BlockError) {
@@ -288,6 +299,10 @@ func logRaw(ctx context.Context, req Request, err error) {
 	}
 	var p *BlockPermanent
 	if !errors.As(err, &p) {
+		if err != nil && !errors.As(err, new(*SlotsBusy)) {
+			slog.ErrorContext(ctx, "recipe op failed", "recipe", req.Input.RecipeID, "run", req.Input.RunID,
+				"flow", req.Input.Flow, "block", req.Block, "op", req.Op, "error", err.Error())
+		}
 		return
 	}
 	raw := p.RawText()

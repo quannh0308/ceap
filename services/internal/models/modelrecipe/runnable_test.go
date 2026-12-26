@@ -57,7 +57,7 @@ func TestRunProblemsAreTheRunsOwnChecksInWords(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	broken := func(string, int) (string, error) { return "", errors.New("throttled") }
-	if p := RunProblems(r, broken); !strings.Contains(p[0].Reason, "cannot be read: throttled") {
+	if p := RunProblems(r, broken); !strings.Contains(p[0].Reason, "cannot be read: AWS asked CEAP to slow down") || strings.Contains(p[0].Reason, "throttled") {
 		t.Fatalf("a store error read as a block never saved: %v", p)
 	}
 }
