@@ -1796,7 +1796,8 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   with the stored move and logs the failed write. The check then repairs the read copies (`RepairReadCopies`, one
   scan): a live champion whose `MODEL#<ref>` / `CHAMPION` is missing or on another version gets it written, and a
   copy a recipe wrote (`recipeCopy`) for a ref no live champion holds is deleted. Each step of the check runs
-  whatever another step does; a failure is logged and returned with the rest. The record is `RECIPE#<id>` /
+  whatever another step does, and inside a clear or a sweep each list and each delete runs whatever another does;
+  a failure is logged and returned with the rest. The record is `RECIPE#<id>` /
   `ENDPOINT`.
 
 #### Registry and health (lane R)
