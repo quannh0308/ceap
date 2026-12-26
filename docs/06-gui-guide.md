@@ -131,7 +131,10 @@ say what they cover: places are counted exactly from the rows, and a
 measure that only some places report names them ("across the 13,891
 stations that report the daily max temperature"); a story from a table
 with one place names it ("at station USW00094728"), and the brief names
-the table its findings come from. Test
+the table its findings come from. Since fix round AZ every table whose own
+cube is built tells its own story, not only the table the family's story
+reads: NOAA 2023's every-station year gets its own line beside Central
+Park's century, and a bank's loans get theirs beside its transactions. Test
 programs a build made are never named. When a finding grows by more than half since the
 previous version, Home lists it under "Needs you".
 
@@ -446,7 +449,9 @@ page. Each page has its own address, so you can share a link to it.
   stray dates set apart from the data by a month or more; thin real edge
   days stay in it. **CEAP's own problems**, such as a recipe that cannot
   work, a family CEAP understood but proposed no recipe for, an idea CEAP
-  got wrong or a page that was slow 3 times in a week,
+  got wrong or a page that was slow 3 times in a week (Home also lists a
+  stored read, such as the Models list read, that took longer than its own
+  budget of 1.5 s three times in a week),
   sit apart at the end, listed in Engineer view, and never count as data
   issues.
   **Clean rules** lists each rule CEAP stores as data, such as "negative

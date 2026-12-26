@@ -454,7 +454,8 @@ func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 	return cube.MarkFailed(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, reason, s.deps.Now())
 }
 
-// tellAfterCube tells the family's story once its cube is built, so the first reader does not wait for it.
+// tellAfterCube tells the family's story and every other member's own once a cube is built, so the first reader does
+// not wait for it.
 func (s *Server) tellAfterCube(ctx context.Context, id string) error {
 	f, _, err := s.loadFamily(ctx, id)
 	if err != nil {
@@ -464,5 +465,61 @@ func (s *Server) tellAfterCube(ctx context.Context, id string) error {
 	s.beginStep(ctx, versions, timeline.StepStory, timeline.TriggerEvent)
 	defer s.finishStep(ctx, versions, timeline.StepStory, "")
 	_, _, err = s.familyStory(ctx, f)
+	s.tellMemberStories(ctx, f)
 	return err
+}
+
+// tellMemberStories tells the own story of every member but the story member whose own cube is built: the family's
+// story reads one table, so a table beside it with other places, other rows or another span, such as every station
+// of a year beside one station's century, says what its own rows hold. A story still told under the current rules is
+// kept; one that cannot be told leaves the old one.
+func (s *Server) tellMemberStories(ctx context.Context, f home.Family) {
+	owns := s.ownStories(ctx, f)
+	for i := range owns {
+		if _, err := s.tellStory(ctx, f, owns[i].plan, owns[i].state); err != nil {
+			slog.WarnContext(ctx, "telling a member's own story failed; its old story stays", "dataset", owns[i].plan.Dataset, "error", err)
+		}
+	}
+}
+
+type ownStory struct {
+	plan  cube.Plan
+	state cube.State
+}
+
+// ownStories are the members but the story member whose own cube is built, each with its plan and cube state.
+func (s *Server) ownStories(ctx context.Context, f home.Family) []ownStory {
+	if s.deps.Home.Blobs == nil {
+		return nil
+	}
+	lead, hasLead, err := s.storyMember(ctx, f)
+	if err != nil {
+		return nil
+	}
+	var out []ownStory
+	for _, m := range f.Members {
+		p, ok := memberPlan(f, m)
+		if !ok || hasLead && p.Dataset == lead.Dataset {
+			continue
+		}
+		st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+		if err == nil && found && st.Status == cube.StatusBuilt {
+			out = append(out, ownStory{p, st})
+		}
+	}
+	return out
+}
+
+// memberPlan is the cube plan a member's own cube was built on, as the load planned it.
+func memberPlan(f home.Family, m home.Member) (cube.Plan, bool) {
+	t := f.Table(m.Dataset)
+	if t.Dataset == "" || t.Version != m.Version {
+		return cube.Plan{}, false
+	}
+	p, ok := cube.BuildPlan(t)
+	if !ok {
+		return cube.Plan{}, false
+	}
+	linkTime(f, &p)
+	return p, true
 }

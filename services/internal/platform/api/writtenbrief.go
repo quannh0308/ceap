@@ -77,6 +77,7 @@ func (s *Server) refreshWritten(ctx context.Context, f home.Family) {
 	if _, _, err := s.familyStory(ctx, f); err != nil {
 		slog.WarnContext(ctx, "telling the story failed", "dataset", f.ID, "error", err)
 	}
+	s.tellMemberStories(ctx, f)
 	if err := s.refreshFindings(ctx, f); err != nil {
 		slog.WarnContext(ctx, "reading what the models found failed", "dataset", f.ID, "error", err)
 	}

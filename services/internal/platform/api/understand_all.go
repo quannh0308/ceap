@@ -196,10 +196,11 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	return s.afterCube(ctx, f, p, st)
 }
 
-// afterCube moves a family on once its cube is built: it closes the cube step, runs once more a model that failed
-// once, and asks the questions the cube has none of.
+// afterCube moves a family on once its cube is built: it closes the cube step, tells each other member's own story,
+// runs once more a model that failed once, and asks the questions the cube has none of.
 func (s *Server) afterCube(ctx context.Context, f home.Family, p cube.Plan, st cube.State) (string, error) {
 	s.closeCubeStep(ctx, p, st)
+	s.tellMemberStories(ctx, f)
 	if retry, err := s.retryFailedModels(ctx, p); err != nil || retry {
 		return StepModels, err
 	}
