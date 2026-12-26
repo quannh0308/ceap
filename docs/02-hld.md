@@ -1982,11 +1982,19 @@ Lane Q fills this.
   `TestEveryScrubbedBlockErrorIsLoggedRawFirst`, `TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock` and
   `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
   rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
+- **A dump is never an owner line.** `plain.Dump` treats a line as data, not a sentence, when it opens on `{`, `[`,
+  `map[`, `&{` or a struct print, or holds four or more JSON keys. `plain.Scrub` (and so `plain.Text`, `plain.Failure`
+  and every reply's owner fields) words a dump by the kind of error it holds, so a Glue JobRun dump never reaches the
+  owner. A failed finder run (`recipes_finder_runs.go`), whose reason is the Step Functions cause the understanding
+  machine stored, goes through `plain.Failure`, the one failure rule, like every other run failure.
+  `TestADumpIsNeverAnOwnerLine` and `TestAFailedFinderRunReadsInWordsNeverItsRawCause` cover them.
 - **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
   "recipe x version 99", a block key "version n of the b block of recipe x", any other key "a stored record"), drops
-  punctuation left at the start, and never leaves an owner line empty ("the step could not finish; the stage's logs
+  any non-word character left at the start (not only punctuation), and never leaves an owner line empty ("the step could not finish; the stage's logs
   have the details"). An empty field stays empty. `TestNoOwnerMessageIsLeftWithoutASubject` fails on any owner
-  message that is empty or opens on punctuation after the scrub.
+  message that is empty or opens on punctuation after the scrub; `TestADumpIsNeverAnOwnerLine` fails when the
+  empty-message fallback is removed (`Scrub("RequestId: 1A2B3C")` would read ""), and
+  `TestALineOpeningOnAnyNonWordCharacterGetsItsSubject` when the trim narrows.
 - **Checked before a run starts.** A request body field whose generated enum type does not hold the value (a `flow`
   of `nosuchflow`) is a 400 that names the field, on every route (`badEnum` beside the required-field check in
   `api/required.go`). A run, experiment, accept or rollback that names a recipe version the recipe does not have is a
