@@ -151,8 +151,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   event that names no scored row is refused in words. A network gets an endpoint that follows the live version
   blue/green or rolling, rolls back on its alarms and reserves its hours at the gate. When no live model needs it,
   the endpoint, its configs, models, alarms and scaling are deleted. The 15-minute check also deletes every config,
-  model and alarm tagged with a recipe that has no live model, whatever its name, and writes back any champion read
-  copy a failed write left wrong. An event is refused when the endpoint or serving file holds another version than
+  model and alarm with this stage's name prefix (`ceap-<stage>-`) that is tagged with a recipe that has no live
+  model, whatever the rest of its name; a tagged resource without the prefix is left alone. The same check writes
+  back any champion read copy a failed write left wrong. An event is refused when the endpoint or serving file holds another version than
   the live one.
 - Registry and health (built 2026-12-25): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
 - Customer SageMaker apps (built 2026-12-25, checked on dev): your own SageMaker training image runs

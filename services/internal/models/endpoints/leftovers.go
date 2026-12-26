@@ -78,9 +78,10 @@ func (s *Syncer) Leftovers(ctx context.Context) (map[string][]Tagged, error) {
 	return out, errors.Join(errs...)
 }
 
-// deleteTagged deletes each tagged resource by its name; one already gone is fine.
+// deleteTagged deletes each tagged resource by its name, whatever another delete does; one already gone is fine.
 func (s *Syncer) deleteTagged(ctx context.Context, tagged []Tagged) error {
 	var alarms []string
+	var errs []error
 	for _, t := range tagged {
 		var err error
 		switch t.Kind {
@@ -92,13 +93,13 @@ func (s *Syncer) deleteTagged(ctx context.Context, tagged []Tagged) error {
 			alarms = append(alarms, t.Name)
 		}
 		if err != nil && !smapi.NotFound(err) {
-			return fmt.Errorf("delete %s %s: %w", t.Kind, t.Name, err)
+			errs = append(errs, fmt.Errorf("delete %s %s: %w", t.Kind, t.Name, err))
 		}
 	}
-	if len(alarms) == 0 {
-		return nil
+	if len(alarms) > 0 {
+		errs = append(errs, s.Alarms.Call(ctx, "DeleteAlarms", map[string]any{"AlarmNames": alarms}, nil))
 	}
-	return s.Alarms.Call(ctx, "DeleteAlarms", map[string]any{"AlarmNames": alarms}, nil)
+	return errors.Join(errs...)
 }
 
 func (s *Syncer) listNamed(ctx context.Context, api API, op string, in map[string]any) ([]resource, error) {

@@ -326,8 +326,17 @@ func TestAnEventMayNameItsRowByTheDataKeyColumns(t *testing.T) {
 	if err != nil || math.Abs(got.Score-g.Rows[0].Score) > 1e-9 || !strings.Contains(got.Words, "entity north|7") {
 		t.Fatalf("got %+v %v", got, err)
 	}
+	m["entityColumns"] = []map[string]string{{"column": "shop", "type": "string"}, {"column": "weight", "type": "double"}, {"column": "day", "type": "date"}}
+	raw, _ = json.Marshal(m)
+	s.Objects.(objectsFake)[Key(spec.RecipeID, spec.ModelVersion)] = raw
+	s.specs = nil
+	rows["north|7.0|2026-01-02"] = rows["order-0"]
+	got, err = s.Serve(context.Background(), v, "u", map[string]any{"shop": "north", "weight": 7.0, "day": "2026-01-02T00:00:00Z"}, time.Now())
+	if err != nil || !strings.Contains(got.Words, "entity north|7.0|2026-01-02") {
+		t.Fatalf("each key value is cast to text as Spark casts its column's type (a double 7 reads 7.0, a date its day): %+v %v", got, err)
+	}
 	_, err = s.Serve(context.Background(), v, "u", map[string]any{"shop": "north"}, time.Now())
-	if !errors.Is(err, ErrNotServable) || !strings.Contains(err.Error(), "no entityKey and no value for shop, order_no") {
+	if !errors.Is(err, ErrNotServable) || !strings.Contains(err.Error(), "no entityKey and no value for shop, weight, day") {
 		t.Fatalf("a record missing a key column must be refused in words, got %v", err)
 	}
 }

@@ -121,3 +121,39 @@ func TestAFailedListStopsNoOtherStep(t *testing.T) {
 		t.Fatalf("synced %v cleared %v repaired %v reps %+v: every other step still runs", s.synced, s.cleared, repaired, reps)
 	}
 }
+
+// liveState lists live recipes and records whether the read-copy repair ran.
+type liveState struct {
+	ids      []string
+	repaired *bool
+}
+
+func (l liveState) LiveRecipes(context.Context) ([]string, error) { return l.ids, nil }
+func (l liveState) RepairReadCopies(context.Context) ([]string, error) {
+	*l.repaired = true
+	return nil, nil
+}
+
+func TestAFailedTaggedEndpointListStopsNoOtherStep(t *testing.T) {
+	tagErr := errors.New("ListEndpoints throttled")
+	s := &fakeSyncer{left: []string{"retired"}, swept: 1}
+	repaired := false
+	failing := func(context.Context) ([]string, error) { return nil, tagErr }
+	reps, err := handle(context.Background(), s, liveState{ids: []string{"a"}, repaired: &repaired}, failing, Request{Check: "all"})
+	if !errors.Is(err, tagErr) {
+		t.Fatalf("the failed list is returned, got %v", err)
+	}
+	if !slices.Equal(s.synced, []string{"a"}) || !slices.Equal(s.cleared, []string{"retired"}) || !repaired || len(reps) != 2 {
+		t.Fatalf("synced %v cleared %v repaired %v reps %+v: every other step still runs", s.synced, s.cleared, repaired, reps)
+	}
+}
+
+func TestAFailedScalingSweepStillRepairsReadCopies(t *testing.T) {
+	sweepErr := errors.New("DescribeScalableTargets throttled")
+	s := &fakeSyncer{sweepErr: sweepErr}
+	repaired := false
+	_, err := handle(context.Background(), s, liveState{ids: []string{"a"}, repaired: &repaired}, tagged(), Request{Check: "all"})
+	if !errors.Is(err, sweepErr) || !repaired {
+		t.Fatalf("err %v repaired %v: the repair runs after a failed sweep", err, repaired)
+	}
+}

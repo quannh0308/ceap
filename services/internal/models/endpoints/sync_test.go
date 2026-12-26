@@ -29,6 +29,7 @@ type fakeAWS struct {
 	scaled    map[string]int
 	tags      map[string]string
 	failTags  string
+	failOp    string
 	updates   []map[string]any
 	calls     []string
 }
@@ -58,6 +59,9 @@ func notFound(what string) error {
 
 func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 	f.calls = append(f.calls, op)
+	if op == f.failOp {
+		return errors.New("ThrottlingException: " + op + " rate exceeded")
+	}
 	m := asMap(in)
 	if done, err := f.endpointCall(op, m, out); done {
 		return err
@@ -500,4 +504,29 @@ type servedAll struct{ *memObjects }
 
 func (servedAll) HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error) {
 	return &s3.HeadObjectOutput{}, nil
+}
+
+func TestAFailedListStopsNoOtherPartOfAClear(t *testing.T) {
+	g := newRig(30)
+	for _, n := range []string{"ceap-dev-gone-v1-aaaaaa", "ceap-dev-gone-by-hand"} {
+		g.aws.configs[n], g.aws.models[n], g.aws.tags[n] = "v1", true, "gone"
+	}
+	g.aws.alarms["ceap-dev-gone-v1-errors"], g.aws.tags["ceap-dev-gone-v1-errors"] = true, "gone"
+	tagged := []Tagged{{KindConfig, "ceap-dev-gone-v1-aaaaaa"}, {KindConfig, "ceap-dev-gone-by-hand"}, {KindModel, "ceap-dev-gone-by-hand"},
+		{KindAlarm, "ceap-dev-gone-v1-errors"}}
+	g.recipes.live.Champion = mr.ModelRef{}
+	g.aws.failOp = "ListModels"
+	_, err := g.s.Clear(context.Background(), "gone", tagged)
+	if err == nil || !strings.Contains(err.Error(), "ListModels") {
+		t.Fatalf("the failed list must be returned, got %v", err)
+	}
+	if len(g.aws.configs) != 0 || len(g.aws.alarms) != 0 || g.aws.models["ceap-dev-gone-by-hand"] {
+		t.Fatalf("every other part of the clear must still run: configs %v alarms %v models %v", g.aws.configs, g.aws.alarms, g.aws.models)
+	}
+	g.aws.failOp = "DeleteEndpointConfig"
+	g.aws.configs["ceap-dev-gone-v2-bbbbbb"], g.aws.alarms["ceap-dev-gone-v2-latency"] = "v2", true
+	_, err = g.s.Clear(context.Background(), "gone", []Tagged{{KindConfig, "ceap-dev-gone-v2-bbbbbb"}, {KindAlarm, "ceap-dev-gone-v2-latency"}})
+	if err == nil || len(g.aws.alarms) != 0 {
+		t.Fatalf("a failed config delete must not keep the alarm: err %v alarms %v", err, g.aws.alarms)
+	}
 }

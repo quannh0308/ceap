@@ -577,8 +577,9 @@ shares) and above 0.2 reads as drifted.
   is blue/green when the quota holds a second fleet, else rolling. Alarms on server errors, model latency and overall
   latency roll it back. The endpoint scales from 1 to the smaller of 4 and the quota left. When the recipe has no live
   network or stops serving online, the endpoint and its configs, models, alarms and scaling target are deleted. The
-  15-minute check also finds every config, model or alarm tagged with a recipe that has no live model, and deletes
-  it whatever its name. The same check writes back a champion read copy that a failed write after a move left
+  15-minute check also finds every config, model or alarm with this stage's name prefix (`ceap-<stage>-`) that is
+  tagged with a recipe that has no live model, and deletes it whatever the rest of its name. A tagged resource
+  without the prefix is left alone, so a check never deletes another stage's or anyone else's resources. The same check writes back a champion read copy that a failed write after a move left
   missing or stale, and deletes a copy no live champion holds.
 - **A version mismatch is refused.** When the endpoint, or the serving file, still holds another version than LIVE,
   the event is refused with both versions in words and nothing is scored, stored or sent. The event can be sent

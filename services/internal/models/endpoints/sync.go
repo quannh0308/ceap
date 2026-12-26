@@ -249,13 +249,11 @@ func (s *Syncer) sync(ctx context.Context, recipeID string, tagged []Tagged) (Re
 // clearGone deletes what a recipe with no endpoint left: its own named configs, models and alarms, and with tagged
 // (a Clear) every resource its tag names.
 func (s *Syncer) clearGone(ctx context.Context, name, why string, tagged []Tagged) (action, words string, err error) {
-	if err := s.clean(ctx, name, 0); err != nil {
-		return "", "", err
-	}
+	err = s.clean(ctx, name, 0)
 	if tagged == nil {
-		return ActionNone, "no endpoint: " + why, nil
+		return ActionNone, "no endpoint: " + why, err
 	}
-	if err := s.deleteTagged(ctx, tagged); err != nil {
+	if err = errors.Join(err, s.deleteTagged(ctx, tagged)); err != nil {
 		return "", "", err
 	}
 	return ActionCleaned, "deleted the configs, models and alarms left of endpoint " + name + ": " + why, nil
@@ -614,15 +612,12 @@ func (s *Syncer) clean(ctx context.Context, endpoint string, keep int) error {
 }
 
 // sweep deletes the endpoint's configs and models that spare does not keep, and its alarms but those of keep and
-// inUse.
+// inUse. Each kind is deleted whatever another kind's list or delete does; the errors are joined.
 func (s *Syncer) sweep(ctx context.Context, endpoint string, spare func(string) bool, keep, inUse int) error {
-	if err := s.cleanList(ctx, endpoint, "ListEndpointConfigs", "EndpointConfigs", "EndpointConfigName", "DeleteEndpointConfig", spare); err != nil {
-		return err
-	}
-	if err := s.cleanList(ctx, endpoint, "ListModels", "Models", "ModelName", "DeleteModel", spare); err != nil {
-		return err
-	}
-	return s.cleanAlarms(ctx, endpoint, keep, inUse)
+	return errors.Join(
+		s.cleanList(ctx, endpoint, "ListEndpointConfigs", "EndpointConfigs", "EndpointConfigName", "DeleteEndpointConfig", spare),
+		s.cleanList(ctx, endpoint, "ListModels", "Models", "ModelName", "DeleteModel", spare),
+		s.cleanAlarms(ctx, endpoint, keep, inUse))
 }
 
 // cleanList deletes each listed resource of the endpoint that spare does not keep.
