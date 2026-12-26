@@ -62,13 +62,13 @@ func notFound(what string) error {
 
 func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 	f.calls = append(f.calls, op)
-	if op == f.failOp {
-		return errors.New("ThrottlingException: " + op + " rate exceeded")
-	}
-	if f.failName != "" && strings.HasPrefix(op, "Delete") && (text(asMap(in), "ModelName") == f.failName || text(asMap(in), "EndpointConfigName") == f.failName) {
-		return errors.New("ResourceInUse: " + f.failName)
-	}
 	m := asMap(in)
+	if op == f.failOp {
+		return errors.New("ThrottlingException: " + op + " " + carried(m) + " rate exceeded")
+	}
+	if name := carried(m); strings.HasPrefix(op, "Delete") && name != "" && slices.Contains(strings.Split(f.failName, ","), name) {
+		return errors.New("ResourceInUse: " + name)
+	}
 	if done, err := f.endpointCall(op, m, out); done {
 		return err
 	}
@@ -81,6 +81,23 @@ func named[V any](m map[string]V, field, arnField string) []map[string]string {
 		list = append(list, map[string]string{field: n, arnField: "arn:" + n})
 	}
 	return list
+}
+
+// carried names what a call is about: the config, model or endpoint it names, or the alarms it deletes.
+func carried(m map[string]any) string {
+	for _, k := range []string{"EndpointConfigName", "ModelName", "EndpointName"} {
+		if v := text(m, k); v != "" {
+			return v
+		}
+	}
+	if names, ok := m["AlarmNames"].([]any); ok {
+		parts := make([]string, len(names))
+		for i, n := range names {
+			parts[i], _ = n.(string)
+		}
+		return strings.Join(parts, ",")
+	}
+	return ""
 }
 
 // tag keeps the recipe tag a create call carried.
