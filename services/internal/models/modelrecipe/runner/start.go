@@ -176,7 +176,7 @@ func (r *Runner) release(ctx context.Context, req Request) error {
 	if err != nil {
 		return err
 	}
-	return r.Store.StopRun(ctx, in, words[0], words[1])
+	return r.Store.StopRun(ctx, in, words[0], ownWords(words[1]))
 }
 
 // claimSlot takes a flow slot; when all are held, it first frees every slot whose holder execution is no longer

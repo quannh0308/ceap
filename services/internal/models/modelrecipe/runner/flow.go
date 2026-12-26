@@ -34,6 +34,15 @@ func (r *Runner) park(ctx context.Context, req Request) (Response, error) {
 	return Response{Input: req.Input, Carry: req.Carry, Waiting: req.State}, r.Store.ReleaseSlot(ctx, req.Execution)
 }
 
+// ownWords puts CEAP's own mark on a sentence CEAP wrote, so a run record reads it as CEAP's words and never as an
+// unexpected error; a sentence that already carries a mark keeps it. Only CEAP's own sentences may come here.
+func ownWords(words string) string {
+	if w, ok := plain.Owned(words); words == "" || (ok && w != strings.TrimSpace(words)) {
+		return words
+	}
+	return ownedMark + words
+}
+
 func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 	state, words := mr.RunPassed, ""
 	if req.State == mr.RunFailed {
@@ -46,6 +55,7 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 		var wasRaw bool
 		block := r.failedBlock(ctx, req.Input)
 		words, wasRaw = plain.Worded(raw, block, data)
+		words = ownWords(words)
 		if cause, link, ok := jobCause(req.Error); ok {
 			words = fmt.Sprintf("%sThe %s step stopped: %s.", ownedMark, block, cause)
 			r.recordFailedStep(ctx, req.Input, block, words, link)

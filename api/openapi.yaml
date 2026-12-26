@@ -5155,6 +5155,7 @@ components:
         waitExpires: { type: string, format: date-time }
         error: { type: string }
         startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time, description: "when the run ended: passed, failed, stopped, expired or resumed" }
         blocks:
           type: array
           items: { $ref: "#/components/schemas/RecipeBlockState" }

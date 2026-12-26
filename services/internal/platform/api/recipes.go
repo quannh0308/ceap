@@ -592,7 +592,7 @@ func moveOf(m mr.MoveRecord) gen.RecipeMove {
 // counts of units named by the recipe's own noun, so runs written before a wording rule read by it.
 func recipeRunOf(r mr.Run, w runWords) gen.RecipeRun {
 	units := w.units
-	out := gen.RecipeRun{Flow: r.Flow, RunId: r.RunID, State: r.State, RecipeVersion: r.Input.RecipeVersion, Mode: r.Input.Mode, Blocks: []gen.RecipeBlockState{}, StartedAt: &r.StartedAt}
+	out := gen.RecipeRun{Flow: r.Flow, RunId: r.RunID, State: r.State, RecipeVersion: r.Input.RecipeVersion, Mode: r.Input.Mode, Blocks: []gen.RecipeBlockState{}, StartedAt: &r.StartedAt, EndedAt: r.EndedAt}
 	mv := r.Input.ModelVersion
 	out.ModelVersion = &mv
 	if r.WaitingBlock != "" {

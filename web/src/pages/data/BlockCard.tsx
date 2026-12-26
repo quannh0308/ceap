@@ -48,9 +48,10 @@ function ApproveSend({ family, recipeId, view }: { family: string; recipeId: str
 
 function BlockTimes({ view, next, nextWords }: { view: BlockView; next?: Date; nextWords?: string }) {
   const last = view.run?.startedAt;
+  const ended = view.state === 'stopped' ? view.run?.endedAt : undefined;
   return (
     <p className="block-times">
-      <span>{last ? `Last run ${relative(last)}${view.run?.mode === 'practice' ? ', practice' : ''}` : 'Not run yet'}</span>
+      <span>{last ? `Last run ${relative(last)}${view.run?.mode === 'practice' ? ', practice' : ''}${ended ? `, stopped ${relative(ended)}` : ''}` : 'Not run yet'}</span>
       <span>{next ? `Next ${whenWords(next)}` : `Next: ${nextWords ?? 'when you start it'}`}</span>
     </p>
   );

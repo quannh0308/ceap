@@ -8216,14 +8216,17 @@ type RecipeRollback struct {
 
 // RecipeRun defines model for RecipeRun.
 type RecipeRun struct {
-	Blocks        []RecipeBlockState `json:"blocks"`
-	Error         *string            `json:"error,omitempty"`
-	Flow          string             `json:"flow"`
-	Mode          string             `json:"mode"`
-	ModelVersion  *int               `json:"modelVersion,omitempty"`
-	RecipeVersion int                `json:"recipeVersion"`
-	RunId         string             `json:"runId"`
-	StartedAt     *time.Time         `json:"startedAt,omitempty"`
+	Blocks []RecipeBlockState `json:"blocks"`
+
+	// EndedAt when the run ended: passed, failed, stopped, expired or resumed
+	EndedAt       *time.Time `json:"endedAt,omitempty"`
+	Error         *string    `json:"error,omitempty"`
+	Flow          string     `json:"flow"`
+	Mode          string     `json:"mode"`
+	ModelVersion  *int       `json:"modelVersion,omitempty"`
+	RecipeVersion int        `json:"recipeVersion"`
+	RunId         string     `json:"runId"`
+	StartedAt     *time.Time `json:"startedAt,omitempty"`
 
 	// State running, waiting, expired, resumed, passed, failed or stopped
 	State        string     `json:"state"`

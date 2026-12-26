@@ -43,11 +43,13 @@ const (
 )
 
 var (
-	Modes        = []string{ModeRun, ModePractice, ModeTrial, ModeSingle}
-	ErrNoSlot    = errors.New("all recipe flow slots are taken")
-	ErrNotLive   = errors.New("a score flow runs only on the live recipe version")
-	ErrPointer   = errors.New("the live model changed since this list was made; run it again")
-	ErrExpired   = errors.New("expired: no one approved in 7 days")
+	Modes      = []string{ModeRun, ModePractice, ModeTrial, ModeSingle}
+	ErrNoSlot  = errors.New("all recipe flow slots are taken")
+	ErrNotLive = errors.New("a score flow runs only on the live recipe version")
+	ErrPointer = errors.New("the live model changed since this list was made; run it again")
+	ErrExpired = errors.New("expired: no one approved in 7 days")
+	// ownMark is the mark CEAP's own sentences carry in a run record, the one plain.Owned reads as CEAP's words.
+	ownMark      = "permanent: "
 	ErrNotParked = errors.New("the run is not waiting")
 )
 
@@ -325,7 +327,7 @@ func (s *Store) ResumeInput(ctx context.Context, recipeID, flow, runID, newRunID
 		return FlowInput{}, fmt.Errorf("%w: it is %s", ErrNotParked, run.State)
 	}
 	if run.WaitExpires != nil && s.Now().After(*run.WaitExpires) {
-		return FlowInput{}, errors.Join(ErrExpired, s.FinishRun(ctx, run.Input, RunExpired, ErrExpired.Error()))
+		return FlowInput{}, errors.Join(ErrExpired, s.FinishRun(ctx, run.Input, RunExpired, ownMark+"No one approved this run in 7 days, so it expired."))
 	}
 	live, err := s.GetLive(ctx, recipeID)
 	if err != nil && !errors.Is(err, ErrNotFound) {
@@ -336,7 +338,7 @@ func (s *Store) ResumeInput(ctx context.Context, recipeID, flow, runID, newRunID
 	}
 	in := run.Input
 	in.RunID, in.Trigger, in.Resume = newRunID, TriggerManual, &Resume{RunID: runID, Block: run.WaitingBlock}
-	return in, s.FinishRun(ctx, run.Input, RunResumed, "resumed as "+newRunID)
+	return in, s.FinishRun(ctx, run.Input, RunResumed, ownMark+"resumed as "+newRunID)
 }
 
 func (s *Store) ApproveRun(ctx context.Context, recipeID, flow, runID, by string) error {

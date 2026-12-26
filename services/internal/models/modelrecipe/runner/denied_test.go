@@ -32,7 +32,7 @@ func TestAGlueStepDeniedS3ReadsWhichDataItCouldNotRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	run, err := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, "r-1")
-	want := "CEAP could not read loans version 1, which the target step reads: access to it was denied. This is an access problem"
+	want := ownedMark + "CEAP could not read loans version 1, which the target step reads: access to it was denied. This is an access problem"
 	if err != nil || !strings.HasPrefix(run.Error, want) || strings.Contains(run.Error, "o323") {
 		t.Fatalf("%q %v", run.Error, err)
 	}
@@ -59,7 +59,7 @@ func TestARawErrorOfAStepReadsInWordsAndNamesTheStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	run, err := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, "r-2")
-	if err != nil || !strings.HasPrefix(run.Error, "A step stopped on an error CEAP did not expect while it marked the target") || strings.Contains(run.Error, "index") {
+	if err != nil || !strings.HasPrefix(run.Error, ownedMark+"A step stopped on an error CEAP did not expect while it marked the target") || strings.Contains(run.Error, "index") {
 		t.Fatalf("%q %v", run.Error, err)
 	}
 }

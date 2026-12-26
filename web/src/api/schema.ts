@@ -3147,6 +3147,11 @@ export interface components {
             error?: string;
             /** Format: date-time */
             startedAt?: string;
+            /**
+             * Format: date-time
+             * @description when the run ended: passed, failed, stopped, expired or resumed
+             */
+            endedAt?: string;
             blocks: components["schemas"]["RecipeBlockState"][];
         };
         RecipeVersionInfo: {

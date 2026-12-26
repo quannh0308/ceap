@@ -1323,7 +1323,12 @@ calls, with no change to the page.
   one shown did not run." or the time-limit sentence), FAILED becomes
   `failed` with "failed outside its blocks", and a run that passed,
   failed or parked keeps what it said. The recipe page shows `Stopped`
-  with that reason on the first block the run did not reach.
+  with that reason on the first block the run did not reach, and when
+  it stopped. Every sentence CEAP writes into a run record's `error`
+  (these stop sentences, the expired and resumed lines, and the words a
+  failed Finish stores) carries CEAP's own mark (`permanent: `), so the
+  API's failure wording reads it as CEAP's words and never as an
+  unexpected error. The API's `RecipeRun` has `endedAt`.
 - **Glue step sizes and logs.** The export Glue run takes the worker
   type, worker count and timeout the runner computed
   (`$prep.export.size`), and the job's defaults when there is none. The

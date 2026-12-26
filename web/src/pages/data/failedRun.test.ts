@@ -26,10 +26,12 @@ test('a failed run with no error still says it failed', () => {
 });
 
 test('a stopped run shows Stopped, with its reason, on the first block it did not reach', () => {
-  const run = { ...failedRun('This run was stopped before it finished. The blocks after the last one shown did not run.'), state: 'stopped' } as RecipeRun;
+  const apiWords = 'This run was stopped before it finished. The blocks after the last one shown did not run.';
+  const run = { ...failedRun(apiWords), state: 'stopped', endedAt: '2026-12-25T17:05:00Z' } as RecipeRun;
   const target = viewBlock([run], 'train', 'target', [...blocks]);
   expect(target.state).toBe('stopped');
-  expect(target.reason).toContain('stopped before it finished');
+  expect(target.reason).toBe(apiWords);
+  expect(target.run?.endedAt).toBe('2026-12-25T17:05:00Z');
   expect(viewBlock([run], 'train', 'train', [...blocks]).state).toBe('ready');
 });
 
