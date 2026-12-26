@@ -356,7 +356,6 @@ export class ControlStack extends Stack {
     [this.agent, this.scorer] = [this.createAgent(props, removalPolicy), this.createScorer(props)];
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     addGlueEndTarget(new FixResources(this, 'Fix', { config, executor: this.executor }).rule, handler);
-    addModelListRule(this, config, handler);
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy, gate: runProps.gate });
@@ -508,6 +507,7 @@ export class ControlStack extends Stack {
     buildEndpointCallStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
     addBrainSchedule(this, props.config, handler);
     addUnderstandSchedule(this, props.config, handler);
+    addModelListRule(this, props.config, handler);
     addOrgDailySchedule(this, props.config, handler);
     [buildAlarmReadStatement(), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
   }
