@@ -196,11 +196,15 @@ func (s *Syncer) describe(ctx context.Context, name string) (out endpointOf, ok 
 }
 
 // Sync brings one recipe's endpoint in line with LIVE and records what it did.
-func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) { return s.sync(ctx, recipeID, false) }
+func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) {
+	return s.sync(ctx, recipeID, false)
+}
 
 // Clear is Sync for a recipe the check found CEAP-made configs, models or alarms of: with no live model to serve,
 // it deletes them even when no endpoint record says one was made.
-func (s *Syncer) Clear(ctx context.Context, recipeID string) (Report, error) { return s.sync(ctx, recipeID, true) }
+func (s *Syncer) Clear(ctx context.Context, recipeID string) (Report, error) {
+	return s.sync(ctx, recipeID, true)
+}
 
 func (s *Syncer) sync(ctx context.Context, recipeID string, leftovers bool) (Report, error) {
 	name := Name(s.Stage, recipeID)

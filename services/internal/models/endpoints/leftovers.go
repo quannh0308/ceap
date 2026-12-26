@@ -123,26 +123,33 @@ func (s *Syncer) SweepScaling(ctx context.Context) (int, error) {
 			return removed, fmt.Errorf("list scaling targets: %w", err)
 		}
 		for _, t := range page.Targets {
-			name, _, ok := strings.Cut(strings.TrimPrefix(t.ResourceID, "endpoint/"), "/variant/")
-			if !strings.HasPrefix(t.ResourceID, prefix) || !ok {
-				continue
+			gone, err := s.dropTarget(ctx, prefix, t.ResourceID, t.Dimension)
+			if err != nil {
+				return removed, err
 			}
-			if _, exists, err := s.describe(ctx, name); err != nil || exists {
-				if err != nil {
-					return removed, err
-				}
-				continue
+			if gone {
+				removed++
 			}
-			err := s.Scaling.Call(ctx, "DeregisterScalableTarget", map[string]any{"ServiceNamespace": "sagemaker",
-				"ResourceId": t.ResourceID, "ScalableDimension": t.Dimension}, nil)
-			if err != nil && !smapi.NotFound(err) {
-				return removed, fmt.Errorf("deregister %s: %w", t.ResourceID, err)
-			}
-			removed++
 		}
 		if page.NextToken == "" {
 			return removed, nil
 		}
 		in["NextToken"] = page.NextToken
 	}
+}
+
+// dropTarget deregisters one scaling target of a stage endpoint when that endpoint no longer exists, and says whether it did.
+func (s *Syncer) dropTarget(ctx context.Context, prefix, id, dimension string) (bool, error) {
+	name, _, ok := strings.Cut(strings.TrimPrefix(id, "endpoint/"), "/variant/")
+	if !ok || !strings.HasPrefix(id, prefix) {
+		return false, nil
+	}
+	if _, exists, err := s.describe(ctx, name); err != nil || exists {
+		return false, err
+	}
+	err := s.Scaling.Call(ctx, "DeregisterScalableTarget", map[string]any{"ServiceNamespace": "sagemaker", "ResourceId": id, "ScalableDimension": dimension}, nil)
+	if err != nil && !smapi.NotFound(err) {
+		return false, fmt.Errorf("deregister %s: %w", id, err)
+	}
+	return true, nil
 }

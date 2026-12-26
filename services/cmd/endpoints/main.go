@@ -78,33 +78,33 @@ func check(ctx context.Context, s syncer, live lister, tagged endpointRecipes) (
 	if err != nil {
 		return nil, err
 	}
-	var reps []endpoints.Report
-	var errs []error
-	run := func(id string, sync func(context.Context, string) (endpoints.Report, error)) {
-		rep, err := sync(ctx, id)
-		if err != nil {
-			errs = append(errs, err)
-			slog.ErrorContext(ctx, "an endpoint sync failed; the next check tries again", "recipe", id, "error", err.Error())
-			return
-		}
-		if rep.Action != endpoints.ActionNone {
-			reps = append(reps, rep)
-		}
-	}
-	for _, id := range ids {
-		run(id, s.Sync)
-	}
-	for _, id := range left {
-		if !slices.Contains(ids, id) {
-			run(id, s.Clear)
-		}
-	}
+	reps, errs := syncAll(ctx, ids, s.Sync)
+	cleared, clearErrs := syncAll(ctx, slices.DeleteFunc(left, func(id string) bool { return slices.Contains(ids, id) }), s.Clear)
+	reps, errs = append(reps, cleared...), append(errs, clearErrs...)
 	if n, err := s.SweepScaling(ctx); err != nil {
 		errs = append(errs, err)
 	} else if n > 0 {
 		slog.InfoContext(ctx, "deregistered scaling targets of deleted endpoints", "targets", n)
 	}
 	return reps, errors.Join(errs...)
+}
+
+// syncAll runs one sync per recipe and keeps the reports of the syncs that did something.
+func syncAll(ctx context.Context, ids []string, sync func(context.Context, string) (endpoints.Report, error)) ([]endpoints.Report, []error) {
+	var reps []endpoints.Report
+	var errs []error
+	for _, id := range ids {
+		rep, err := sync(ctx, id)
+		if err != nil {
+			errs = append(errs, err)
+			slog.ErrorContext(ctx, "an endpoint sync failed; the next check tries again", "recipe", id, "error", err.Error())
+			continue
+		}
+		if rep.Action != endpoints.ActionNone {
+			reps = append(reps, rep)
+		}
+	}
+	return reps, errs
 }
 
 func taggedRecipes(sm *smapi.Client, stage string) endpointRecipes {

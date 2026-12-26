@@ -226,7 +226,9 @@ func TestASpecThatCannotBuildAFeatureIsRefused(t *testing.T) {
 
 type rowsFake map[string]map[string]float64
 
-func (r rowsFake) Row(_ context.Context, _, key string) (map[string]float64, error) { return r[key], nil }
+func (r rowsFake) Row(_ context.Context, _, key string) (map[string]float64, error) {
+	return r[key], nil
+}
 func (rowsFake) History(context.Context, string, string) (*HistoryItem, error) { return nil, nil }
 
 // storedSpec is the golden version as an event label serves it: every feature from the scored row's stored features.

@@ -124,32 +124,44 @@ func (f *fakeAWS) endpointCall(op string, m map[string]any, out any) (bool, erro
 	return true, nil
 }
 
-func (f *fakeAWS) otherCall(op string, m map[string]any, out any) error {
-	str := func(k string) string { return text(m, k) }
+// listCall answers the fake's list and tag reads.
+func (f *fakeAWS) listCall(op string, m map[string]any, out any) (bool, error) {
 	switch op {
 	case "ListEndpoints":
 		var list []map[string]string
 		for n := range f.endpoints {
 			list = append(list, map[string]string{"EndpointName": n})
 		}
-		return fill(out, map[string]any{"Endpoints": list})
+		return true, fill(out, map[string]any{"Endpoints": list})
 	case "ListEndpointConfigs":
-		return fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName", "EndpointConfigArn")})
+		return true, fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName", "EndpointConfigArn")})
 	case "ListModels":
-		return fill(out, map[string]any{"Models": named(f.models, "ModelName", "ModelArn")})
+		return true, fill(out, map[string]any{"Models": named(f.models, "ModelName", "ModelArn")})
+	case "DescribeAlarms":
+		return true, fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName", "AlarmArn")})
 	case "ListTags", "ListTagsForResource":
 		name := strings.TrimPrefix(text(m, "ResourceArn")+text(m, "ResourceARN"), "arn:")
 		var tags []map[string]string
 		if id, ok := f.tags[name]; ok {
 			tags = append(tags, map[string]string{"Key": TagRecipe, "Value": id})
 		}
-		return fill(out, map[string]any{"Tags": tags})
+		return true, fill(out, map[string]any{"Tags": tags})
 	case "DescribeScalableTargets":
 		var list []map[string]string
 		for id := range f.scaled {
 			list = append(list, map[string]string{"ResourceId": id, "ScalableDimension": "sagemaker:variant:DesiredInstanceCount"})
 		}
-		return fill(out, map[string]any{"ScalableTargets": list})
+		return true, fill(out, map[string]any{"ScalableTargets": list})
+	}
+	return false, nil
+}
+
+func (f *fakeAWS) otherCall(op string, m map[string]any, out any) error {
+	if done, err := f.listCall(op, m, out); done {
+		return err
+	}
+	str := func(k string) string { return text(m, k) }
+	switch op {
 	case "DeleteEndpointConfig":
 		delete(f.configs, str("EndpointConfigName"))
 	case "DeleteModel":
@@ -157,8 +169,6 @@ func (f *fakeAWS) otherCall(op string, m map[string]any, out any) error {
 	case "PutMetricAlarm":
 		f.alarms[str("AlarmName")] = true
 		f.tag(str("AlarmName"), m)
-	case "DescribeAlarms":
-		return fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName", "AlarmArn")})
 	case "DeleteAlarms":
 		for _, n := range m["AlarmNames"].([]any) {
 			delete(f.alarms, n.(string))
