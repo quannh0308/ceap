@@ -25,7 +25,7 @@ var (
 	snakeCase = regexp.MustCompile(`\b[a-z]+(?:_[a-z0-9]+)+\b`)
 	oneMany   = regexp.MustCompile(`\b1 (trial|run|list|day|unit|model)s\b`)
 	usdMills  = regexp.MustCompile(`\b(\d+\.\d{3,})( (?:of \d+(?:\.\d+)? )?USD)`)
-	bareCount = regexp.MustCompile(`(^|[^\d.,:-])(\d{4,})([^\d:-]|$)`)
+	bareCount = regexp.MustCompile(`\d{4,}`)
 	year      = regexp.MustCompile(`^(19|20)\d\d$`)
 )
 
@@ -86,13 +86,8 @@ func Text(s string) string {
 		return m
 	})
 	s = barCheck.ReplaceAllStringFunc(s, barWords)
-	s = snakeCase.ReplaceAllStringFunc(s, func(k string) string {
-		if w, ok := keyWords[k]; ok {
-			return w
-		}
-		return strings.ReplaceAll(k, "_", " ")
-	})
-	s = isoTime.ReplaceAllStringFunc(s, isoWords)
+	s = standalone(snakeCase, s, keyText)
+	s = standalone(isoTime, s, isoWords)
 	s = oneMany.ReplaceAllString(s, "1 $1")
 	s = plainPoints.ReplaceAllString(s, "$1 percentage points more often than a random pick of the same size")
 	s = metricWords(s)
@@ -147,6 +142,16 @@ func barWords(m string) string {
 	return fmt.Sprintf("the %s was %s, and it needs %s", name, p[2], p[3])
 }
 
+func keyText(k string) string {
+	if w, ok := keyWords[k]; ok {
+		return w
+	}
+	if strings.ContainsAny(k, "0123456789") {
+		return k
+	}
+	return strings.ReplaceAll(k, "_", " ")
+}
+
 func isoWords(m string) string {
 	p := isoTime.FindStringSubmatch(m)
 	mo, _ := strconv.Atoi(p[2])
@@ -162,13 +167,42 @@ func isoWords(m string) string {
 }
 
 func counts(s string) string {
-	return bareCount.ReplaceAllStringFunc(s, func(m string) string {
-		p := bareCount.FindStringSubmatch(m)
-		if len(p[2]) == 4 && year.MatchString(p[2]) {
+	return standalone(bareCount, s, func(m string) string {
+		if len(m) == 4 && year.MatchString(m) {
 			return m
 		}
-		return p[1] + comma(p[2]) + p[3]
+		return comma(m)
 	})
+}
+
+// standalone rewrites only matches that stand alone, so the digits of an id, ARN, job, run or log name stay whole.
+func standalone(re *regexp.Regexp, s string, f func(string) string) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range re.FindAllStringIndex(s, -1) {
+		if inName(s, m[0], m[1]) {
+			continue
+		}
+		b.WriteString(s[last:m[0]])
+		b.WriteString(f(s[m[0]:m[1]]))
+		last = m[1]
+	}
+	b.WriteString(s[last:])
+	return b.String()
+}
+
+func inName(s string, a, b int) bool {
+	if a > 0 && (nameChar(s[a-1]) || s[a-1] == '.' || s[a-1] == ',') {
+		return true
+	}
+	if b+1 < len(s) && (s[b] == '.' || s[b] == ':') && nameChar(s[b+1]) {
+		return true
+	}
+	return b < len(s) && s[b] != ':' && nameChar(s[b])
+}
+
+func nameChar(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("_-/:#@=", c) >= 0
 }
 
 func comma(n string) string {

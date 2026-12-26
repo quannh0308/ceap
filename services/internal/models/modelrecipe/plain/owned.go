@@ -123,7 +123,7 @@ var scrubs = []struct {
 	{regexp.MustCompile(`arn:aws[a-z-]*:[^\s"',;)]+`), "an AWS resource"},
 	{regexp.MustCompile(`s3a?://[^\s"',;)]+`), "a file in the stage's bucket"},
 	{regexp.MustCompile(`(?i)\b(?:extended )?(?:request ?id|host ?id)\s*[:=]\s*[^,;)\s]+`), ""},
-	{regexp.MustCompile(`\b\d{12}\b`), "this account"},
+	{regexp.MustCompile(`(^|[^\w-])\d{12}([^\w-]|$)`), "${1}this account${2}"},
 	{regexp.MustCompile(`(?:/tmp|/var|/home|/opt|/usr|/local|/mnt)/[^\s'",;)]+`), "a file"},
 	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)/VERSION#0*(\d+)`), "recipe $1 version $2"},
 	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)/(?:BLOCK#([a-z]+)#0*(\d+))`), "version $3 of the $2 block of recipe $1"},

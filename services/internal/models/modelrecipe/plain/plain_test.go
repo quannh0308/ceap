@@ -425,3 +425,37 @@ func TestTheJudgeJobsOwnExitCodeWordsStay(t *testing.T) {
 		t.Errorf("Glue's raw exit text stayed: %q", got)
 	}
 }
+
+func TestTheDigitsOfAnIdStayWholeAndOnlyStandaloneCountsAreGrouped(t *testing.T) {
+	names := []string{
+		"ceap-dev-r-01MAQZ3PMJ4T2641J29HCAEVBV-xgboost-sagemaker",
+		"r-01MAQZ3PMJ4T2641J29HCAEVBV",
+		"ceap-dev-r-123456789012-xgboost",
+		"jr_0123456789abcdef1234567",
+		"algo-1-1798248691",
+		"ceap-dev-r-2026-12-26-train",
+		"model-20261226",
+		"build/run12345.log",
+	}
+	for _, name := range names {
+		line := "the SageMaker training job " + name + " ran past its time limit of 2 minutes, so SageMaker stopped it"
+		for kind, got := range map[string]string{"Text": plain.Text(line), "Failure": plain.Failure("permanent: " + line), "Scrub": plain.Scrub("permanent: " + line)} {
+			if !strings.Contains(got, name) {
+				t.Errorf("%s changed the name %q: %q", kind, name, got)
+			}
+		}
+	}
+	if got := plain.Text("it read 1234567 rows, then 12345."); got != "it read 1,234,567 rows, then 12,345." {
+		t.Errorf("standalone counts are not grouped: %q", got)
+	}
+	if got := plain.Text("the job stopped on 2026-12-26."); !strings.Contains(got, "26 Dec 2026") {
+		t.Errorf("a standalone date is not worded: %q", got)
+	}
+	if got := plain.Scrub("permanent: the role in account 592791080864 cannot read it"); strings.Contains(got, "592791080864") {
+		t.Errorf("a standalone account id reached the owner: %q", got)
+	}
+	arn := "the job arn:aws:sagemaker:us-east-1:592791080864:training-job/ceap-dev-r-01MAQZ3PMJ4T2641J29HCAEVBV-xgboost failed"
+	if got := plain.Text(arn); strings.Contains(got, ",641") || strings.Contains(got, "592,791") {
+		t.Errorf("an ARN's digits were grouped: %q", got)
+	}
+}

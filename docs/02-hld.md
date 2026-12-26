@@ -2008,6 +2008,12 @@ Lane Q fills this.
   states the reply shape in words, not as a JSON sample. A failed finder run (`recipes_finder_runs.go`), whose reason
   is the Step Functions cause the understanding machine stored, goes through `plain.Failure` like every other run
   failure. The finish step's raw log line holds the whole Step Functions cause (`cause`).
+- **The digits of a name stay whole.** `plain.Text` groups thousands, words ISO dates, turns snake_case keys into
+  words and replaces account ids only where the number, date or key stands alone (`standalone`, `inName`). A match
+  touching a letter, digit, `_`, `-`, `/`, `#`, `@` or `=`, or a `.` or `:` that runs on into a name, is part of an
+  id, ARN, job, run or log name and is left as it is; a snake_case word with digits is a name, not a key. So
+  "ceap-dev-r-01MAQZ3PMJ4T2641J29HCAEVBV-xgboost-sagemaker" and "jr_0123456789abcdef1234567" reach the owner
+  unchanged, and "1234567 rows" still reads "1,234,567 rows".
 - **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
   "recipe x version 99", a block key "version n of the b block of recipe x", any other key "a stored record"), drops
   any non-word character left at the start (a line that opens on a quoted value with its closing quote keeps it), and never leaves an owner line empty ("the step could not finish; the stage's logs
