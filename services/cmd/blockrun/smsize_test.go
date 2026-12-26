@@ -57,7 +57,7 @@ func TestMachinesGrowInMemory(t *testing.T) {
 
 func tlcInput() *runner.BlockInput {
 	b := smInput()
-	b.Main = &runner.Envelope{Counts: runner.Counts{Out: 47_305_026}, Data: map[string]any{}}
+	b.Main = &runner.Envelope{Counts: runner.Counts{Out: 47_305_026}, Data: map[string]any{"positives": float64(30_967_082), "negatives": float64(16_337_944)}}
 	return b
 }
 
@@ -137,5 +137,59 @@ func TestTheClassCountComesFromTheTarget(t *testing.T) {
 	b.Main.Data["classes"] = float64(50)
 	if _, _, classes := trainSize(context.Background(), b); classes != 50 {
 		t.Fatalf("want 50 classes, got %d", classes)
+	}
+}
+
+func TestThePlannerReadsTheLabelsClassCountFromTheTargetsOwnOutput(t *testing.T) {
+	withFeatureColumns(t, 13)
+	b := tlcInput()
+	if _, _, classes := trainSize(context.Background(), b); classes != 2 {
+		t.Fatalf("a target that counted positives and negatives has a two-value label, got %d", classes)
+	}
+	delete(b.Main.Data, "positives")
+	if _, _, classes := trainSize(context.Background(), b); classes != exportMaxClasses {
+		t.Fatalf("a target that counts no classes is sized at the export's limit of %d, got %d", exportMaxClasses, classes)
+	}
+	b.Main.Data["classes"] = []any{"a", "b", "c", "d", "e", "f", "g"}
+	if _, _, classes := trainSize(context.Background(), b); classes != 7 {
+		t.Fatalf("a target that lists its classes is sized by them, got %d", classes)
+	}
+}
+
+// TestTheTargetsWriteTheCountsThePlannerReads fails when a target step stops writing the positives and negatives the
+// planner counts the label's classes from.
+func TestTheTargetsWriteTheCountsThePlannerReads(t *testing.T) {
+	for _, f := range []string{"train.py", "event.py"} {
+		raw, err := os.ReadFile("../../../jobs/src/ceap_jobs/blocks/" + f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{`"positives": pos,`, `"negatives": neg,`} {
+			if !strings.Contains(string(raw), key) {
+				t.Fatalf("%s no longer writes %s into its target output, which the planner reads", f, key)
+			}
+		}
+	}
+	raw, err := os.ReadFile("../../../jobs/src/ceap_jobs/deep/export.py")
+	if err != nil || !regexp.MustCompile(`(?m)^MAX_CLASSES = 50$`).Match(raw) {
+		t.Fatalf("deep/export.py MAX_CLASSES differs from the planner's %d: %v", exportMaxClasses, err)
+	}
+}
+
+func TestASageMakerRunPlansItsExportAtItsSize(t *testing.T) {
+	smStage(t, quotaTable{"L-CCE2AFA6": 15, "L-4CEE6BA6": 10, "L-AFB011B4": 4})
+	withFeatureColumns(t, 13)
+	b := tlcInput()
+	b.Recipe.Blocks[mr.BlockTrain] = mr.Block{Source: mr.SourceDefault, Version: 1, Settings: json.RawMessage(`{"backend":"sagemaker","learner":"xgboost"}`)}
+	plan, err := trainCandidates(context.Background(), b)
+	if err != nil || plan.Export == nil || plan.ExportSize == nil {
+		t.Fatalf("want a sized export on the plan, got %+v %v", plan, err)
+	}
+	if plan.ExportSize.Workers != 4 || plan.ExportSize.TimeoutMinutes != 43 || plan.ExportSize.WorkerType != "G.1X" || plan.Export.Minutes != 43 {
+		t.Fatalf("want 4 G.1X workers and 43 minutes for 47,305,026 rows of 13 columns, got %+v %+v", plan.ExportSize, plan.Export)
+	}
+	raw, _ := json.Marshal(plan.Candidates[0].Job)
+	if !strings.Contains(string(raw), `"classes":"2"`) {
+		t.Fatalf("the job is told the planner's class count: %s", raw)
 	}
 }

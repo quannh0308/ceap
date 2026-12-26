@@ -18,11 +18,17 @@ const (
 	trainRowBytes    = 160
 	trainClassBytes  = 32
 	binaryClasses    = 2
+	exportMaxClasses = 50
 	trainFixedBytes  = 2 << 30
 	trainUsableShare = 0.6
 	unknownColumns   = 32
 	gib              = 1 << 30
 )
+
+// memorySize is what the planner measured of a CPU training job: the memory it needs and the label's class count.
+type memorySize struct {
+	Need, Classes int64
+}
 
 // MachineSize is one CPU training instance type and its memory.
 type MachineSize struct {
@@ -85,10 +91,7 @@ func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values, classes
 	if b.Main == nil {
 		return 0, 0, binaryClasses
 	}
-	classes = binaryClasses
-	if n, ok := b.Main.Data["classes"].(float64); ok && n > binaryClasses {
-		classes = int64(n)
-	}
+	classes, _ = labelClassesOf(b.Main.Data)
 	cols, _ := b.Main.Data["columns"].([]any)
 	n := max(len(cols), featureColumnsOf(ctx, b))
 	if n == 0 {
@@ -100,6 +103,29 @@ func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values, classes
 		}
 	}
 	return b.Main.Counts.Out, b.Main.Counts.Out * int64(n), classes
+}
+
+// labelClassesOf is how many values the target's label has, from the target's own output: its class count when it
+// writes one, two when it counted positives and negatives (the column and event targets do,
+// jobs/src/ceap_jobs/blocks/train.py and event.py), and otherwise the export's limit of 50, so a label of unknown
+// width is never sized as a small one. known says the count came from the target.
+func labelClassesOf(data map[string]any) (classes int64, known bool) {
+	switch n := data["classes"].(type) {
+	case float64:
+		if n >= binaryClasses {
+			return int64(n), true
+		}
+	case []any:
+		if len(n) >= binaryClasses {
+			return int64(len(n)), true
+		}
+	}
+	_, pos := data["positives"].(float64)
+	_, neg := data["negatives"].(float64)
+	if pos && neg {
+		return binaryClasses, true
+	}
+	return exportMaxClasses, false
 }
 
 func machineGiB(instance string) int {

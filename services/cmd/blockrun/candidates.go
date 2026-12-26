@@ -58,7 +58,7 @@ func ruleInputOf(b *runner.BlockInput) mr.RuleInput {
 	in := mr.RuleInput{Purpose: b.Recipe.Purpose, Kinds: b.Recipe.InputKindsOf(), Learner: learner, Backend: backend, Binary: true}
 	if b.Main != nil {
 		in.Rows = b.Main.Counts.Out
-		if n, ok := b.Main.Data["classes"].(float64); ok && n > 2 {
+		if n, known := labelClassesOf(b.Main.Data); known && n > binaryClasses {
 			in.Binary = false
 		}
 		cols := 1

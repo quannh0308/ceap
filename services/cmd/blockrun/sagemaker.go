@@ -220,42 +220,43 @@ func (j TrainingJob) Request(candidate string) map[string]any {
 
 // preflight is everything a candidate needs before any spend: the learner, the network, a pinned image, a machine
 // that holds the data and a quota above 0; a missing one refuses the candidate with the reason.
-func preflight(ctx context.Context, b *runner.BlockInput, c mr.Candidate) (l Learner, image string, capacity smslot.Capacity, need int64, err error) {
+func preflight(ctx context.Context, b *runner.BlockInput, c mr.Candidate) (l Learner, image string, capacity smslot.Capacity, size memorySize, err error) {
 	l, ok := Learners[c.Learner]
 	if !ok {
-		return l, "", capacity, 0, permanent("SageMaker has no %s learner", c.Learner)
+		return l, "", capacity, size, permanent("SageMaker has no %s learner", c.Learner)
 	}
 	if l.GPU {
 		if refused := mediaRefusal(b.Recipe.InputKindsOf()); refused != nil {
-			return l, "", capacity, 0, refused
+			return l, "", capacity, size, refused
 		}
 	}
 	if b.Recipe.Family == "" {
-		return l, "", capacity, 0, permanent("the recipe has no family, so no SageMaker role can hold its data")
+		return l, "", capacity, size, permanent("the recipe has no family, so no SageMaker role can hold its data")
 	}
 	if image, err = imageOf(l.Image); err != nil {
-		return l, "", capacity, 0, err
+		return l, "", capacity, size, err
 	}
 	instances, sized := l.Instances, ""
 	if !l.GPU {
 		rows, values, classes := trainSize(ctx, b)
-		if instances, need, err = fittingMachines(rows, values, classes); err != nil {
-			return l, "", capacity, need, err
+		size.Classes = classes
+		if instances, size.Need, err = fittingMachines(rows, values, classes); err != nil {
+			return l, "", capacity, size, err
 		}
-		sized = fmt.Sprintf("the training data needs about %s of memory, so it needs %s or larger; ", gbWords(need), instances[0])
+		sized = fmt.Sprintf("the training data needs about %s of memory, so it needs %s or larger; ", gbWords(size.Need), instances[0])
 	}
 	quotas, err := quotaClient(ctx)
 	if err != nil {
-		return l, "", capacity, need, err
+		return l, "", capacity, size, err
 	}
 	capacity, err = smslot.PickCapacity(ctx, quotas, instances, true)
 	if errors.Is(err, smslot.ErrNoQuota) {
-		return l, "", capacity, need, permanent("%s%s", sized, strings.TrimPrefix(err.Error(), smslot.ErrNoQuota.Error()+": "))
+		return l, "", capacity, size, permanent("%s%s", sized, strings.TrimPrefix(err.Error(), smslot.ErrNoQuota.Error()+": "))
 	}
 	if err != nil {
-		return l, "", capacity, need, transient(err)
+		return l, "", capacity, size, transient(err)
 	}
-	return l, image, capacity, need, nil
+	return l, image, capacity, size, nil
 }
 
 // newModelOf is the model version this train run makes, as its data block numbered it; a candidate's files go under
@@ -280,7 +281,7 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 	if err != nil {
 		return t, err
 	}
-	l, image, capacity, need, err := preflight(ctx, b, c)
+	l, image, capacity, size, err := preflight(ctx, b, c)
 	if err != nil {
 		return t, err
 	}
@@ -296,9 +297,10 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 	prefix, bucket, stage := RunPrefix(family, b.Flow.RunID), os.Getenv(envBucket), os.Getenv(envStage)
 	hyper := map[string]string{"bucket": bucket, "out": fmt.Sprintf("%s/candidates/%s", prefix, c.ID),
 		"model": fmt.Sprintf("models/%s/%d/%s", b.Flow.RecipeID, version, c.ID)}
-	if need > 0 {
-		hyper["memoryGb"] = fmt.Sprintf("%.2f", float64(need)/gib)
+	if size.Need > 0 {
+		hyper["memoryGb"] = fmt.Sprintf("%.2f", float64(size.Need)/gib)
 		hyper["machineGb"] = fmt.Sprint(machineGiB(capacity.Instance))
+		hyper["classes"] = fmt.Sprint(size.Classes)
 	}
 	if l.GPU {
 		maps.Copy(hyper, TextSettings)

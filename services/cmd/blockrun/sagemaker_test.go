@@ -59,7 +59,7 @@ func smInput(kinds ...string) *runner.BlockInput {
 	r := mr.Recipe{RecipeID: "rec", Family: "fam_a", Purpose: mr.PurposeClassify,
 		Blocks: map[string]mr.Block{mr.BlockFeatures: {Settings: features}}}
 	return &runner.BlockInput{Recipe: r, Flow: mr.FlowInput{RecipeID: "rec", RunID: "run-1", ModelVersion: 3},
-		Main: &runner.Envelope{Counts: runner.Counts{Out: 6_000_000}, Data: map[string]any{"columns": []any{"a", "b"}}}}
+		Main: &runner.Envelope{Counts: runner.Counts{Out: 6_000_000}, Data: map[string]any{"columns": []any{"a", "b"}, "positives": float64(600_000), "negatives": float64(5_400_000)}}}
 }
 
 func TestATreeCandidateRunsInThePrivateNetworkOnSpotWithItsFamilyRoleAndPinnedImage(t *testing.T) {
