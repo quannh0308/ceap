@@ -99,22 +99,24 @@ type Deps struct {
 	Briefs          brief.ClaimReader
 	BriefLater      BriefLater
 	AskLater        AskLater
-	Pins            pin.Store
-	PinObjects      pin.Objects
-	Docs            DocStore
-	Trail           audit.Store
-	MemoWords       llm.Converser
-	QuestionWords   llm.Converser
-	AuditArchive    ArchiveObjects
-	Org             *org.Manager
-	Limits          *org.Limiter
-	Glue            GlueLimits
-	PeakReplay      PeakReplayDeps
-	Access          *access.Decider
-	Shadow          ShadowCounter
-	Names           NameReader
-	Imports         ImportDeps
-	Uploads         UploadDeps
+	// ModelsLater asks for a fresh stored Models list after a change; a stage without it builds the list on read.
+	ModelsLater   ModelsLater
+	Pins          pin.Store
+	PinObjects    pin.Objects
+	Docs          DocStore
+	Trail         audit.Store
+	MemoWords     llm.Converser
+	QuestionWords llm.Converser
+	AuditArchive  ArchiveObjects
+	Org           *org.Manager
+	Limits        *org.Limiter
+	Glue          GlueLimits
+	PeakReplay    PeakReplayDeps
+	Access        *access.Decider
+	Shadow        ShadowCounter
+	Names         NameReader
+	Imports       ImportDeps
+	Uploads       UploadDeps
 	// Flows reads the schedules, rules, machines and job runs behind the drawn flows, read-only.
 	Flows pipeline.Live
 	// FreeAsk answers free-text questions; a stage with no model answers none.

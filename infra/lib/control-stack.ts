@@ -49,6 +49,7 @@ import { registrySyncArn, registrySyncName } from './registry-sync';
 import { endpointsArn, endpointsName } from './endpoints';
 import { addReceiptsRule } from './receipts-rule';
 import { FixResources } from './fix-resources';
+import { addModelListRule } from './model-list';
 import { InstallSaga } from './install-saga';
 import { OpsDashboard } from './ops-dashboard';
 import { WorkQueue, buildQueueSendStatement } from './work-queue';
@@ -355,6 +356,7 @@ export class ControlStack extends Stack {
     [this.agent, this.scorer] = [this.createAgent(props, removalPolicy), this.createScorer(props)];
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     addGlueEndTarget(new FixResources(this, 'Fix', { config, executor: this.executor }).rule, handler);
+    addModelListRule(this, config, handler);
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy, gate: runProps.gate });

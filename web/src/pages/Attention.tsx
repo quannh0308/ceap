@@ -56,11 +56,20 @@ type SlowPage = components['schemas']['SlowPage'];
 
 const PAGE_WORDS: Record<string, string> = { home: 'Home', data: 'Data', programs: 'Programs', reports: 'Reports', models: 'Models', apps: 'Apps', settings: 'Settings', audit: 'Audit' };
 
+/** STORED_READS are the API reads served from a stored record that the API times itself, each with its budget in seconds. */
+const STORED_READS: Record<string, { words: string; budget: number; to: string }> = {
+  'models-read': { words: 'Models list read', budget: 1.5, to: '/models' },
+};
+
 /** findSlowPageItems are the pages outside any family that loaded slowly this week: CEAP's own to fix. */
 export function findSlowPageItems(pages: SlowPage[]): AttentionItem[] {
   return pages.map((p) => {
     const at = new Date(p.at);
     const when = `${at.getUTCDate()} ${at.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC`;
+    const read = STORED_READS[p.page];
+    if (read) {
+      return { key: `slow-${p.page}`, text: `The ${read.words} took ${(p.ms / 1000).toFixed(1)} s on ${when}, over the ${read.budget} s a stored read may take: CEAP's to fix.`, to: read.to };
+    }
     const name = PAGE_WORDS[p.page] ?? p.page;
     return { key: `slow-${p.page}`, text: `The ${name} page took ${(p.ms / 1000).toFixed(1)} s to load on ${when}, over the 5 s a page may take: CEAP's to fix.`, to: p.page === 'home' ? '/' : `/${p.page}` };
   });

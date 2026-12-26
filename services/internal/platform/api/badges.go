@@ -248,6 +248,34 @@ func isGlobalPage(page string) bool {
 	return false
 }
 
+// storedReadBudgets are the API reads served from a stored, precomputed record, each with the time it may take. A
+// read over it means the record was missing or built on the read, which CEAP lists as its own to fix.
+var storedReadBudgets = map[string]time.Duration{modelsRead: 1500 * time.Millisecond}
+
+// modelsRead names the Models list read among the slow pages: a read the API itself times, beside the page.
+const modelsRead = "models-read"
+
+// timeStoredRead records a stored read that took longer than its budget among the slow pages outside any family.
+func (s *Server) timeStoredRead(ctx context.Context, read string, took time.Duration) {
+	if took <= storedReadBudgets[read] || s.deps.Home.Blobs == nil {
+		return
+	}
+	pages, err := s.readSlowPages(ctx, "_global")
+	if err != nil {
+		return
+	}
+	now := s.deps.Now().UTC()
+	body, err := json.Marshal(keepSlowPage(pages, slowPage{Page: read, Ms: int(took.Milliseconds()), At: now}, now))
+	if err == nil {
+		err = s.deps.Home.Blobs.PutBlob(ctx, globalSlowPages, slowPagesSK, body, now)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "recording a slow stored read failed", "read", read, "error", err)
+	}
+}
+
+// globalSlowPages are the slow pages outside any family this week; a stored read counts once it was slow
+// slowPageRepeats times, since the read after a person's own change builds the record on purpose.
 func (s *Server) globalSlowPages(ctx context.Context) []gen.SlowPage {
 	out := []gen.SlowPage{}
 	if s.deps.Home.Blobs == nil {
@@ -256,6 +284,9 @@ func (s *Server) globalSlowPages(ctx context.Context) []gen.SlowPage {
 	pages, _ := s.readSlowPages(ctx, "_global")
 	now := s.deps.Now().UTC()
 	for _, p := range pages {
+		if _, stored := storedReadBudgets[p.Page]; stored && p.Loads < slowPageRepeats {
+			continue
+		}
 		if now.Sub(p.At) <= slowPageDays*24*time.Hour {
 			out = append(out, gen.SlowPage{Page: p.Page, Ms: p.Ms, At: p.At})
 		}
@@ -273,13 +304,14 @@ var keepsBadges = map[string]bool{
 	"postTokens": true, "deleteToken": true,
 }
 
-// markWrites ends every stored side menu copy when a write through the API succeeds, since a write may change the
-// counts; a page timing changes none.
+// markWrites ends every stored side menu copy and marks the stored Models list changed when a write through the API
+// succeeds, since a write may change the counts and the models; a page timing changes neither.
 func (s *Server) markWrites(f gen.StrictHandlerFunc, operationID string) gen.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		resp, err := f(ctx, w, r, request)
 		if r.Method != http.MethodGet && err == nil && !keepsBadges[strings.ToLower(operationID[:1])+operationID[1:]] {
 			s.putBlob(ctx, badgesEpoch, s.deps.Now().UTC())
+			s.ModelsChanged(ctx, true)
 		}
 		return resp, err
 	}

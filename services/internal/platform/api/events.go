@@ -85,7 +85,42 @@ type receiptsFileEvent struct {
 	ReceiptsFile string `json:"receiptsFile"`
 }
 
+// RouteEvents answers every event this function takes. A runner that keeps the stored Models list hears of each event
+// but an HTTP request or an audit stream batch, since any of them may change it.
 func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
+	route := routeEvent(proxy, runs)
+	lists, keeps := runs.(ModelListRunner)
+	if !keeps {
+		return route
+	}
+	return func(ctx context.Context, raw json.RawMessage) (any, error) {
+		var e modelListEvent
+		if json.Unmarshal(raw, &e) == nil && e.RefreshModels != "" {
+			return nil, lists.RefreshModels(ctx)
+		}
+		if e.ModelsChanged != "" {
+			lists.ModelsChanged(ctx, false)
+			return nil, nil
+		}
+		out, err := route(ctx, raw)
+		if err == nil && changesModels(raw, out) {
+			lists.ModelsChanged(ctx, false)
+		}
+		return out, err
+	}
+}
+
+// changesModels says whether an answered event may change the Models list: any event but an HTTP request, whose writes
+// the API marks itself, and an audit stream batch.
+func changesModels(raw json.RawMessage, out any) bool {
+	if _, ok := out.(events.APIGatewayV2HTTPResponse); ok {
+		return false
+	}
+	var stream streamEvent
+	return json.Unmarshal(raw, &stream) != nil || len(stream.Records) == 0
+}
+
+func routeEvent(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
 	return func(ctx context.Context, raw json.RawMessage) (any, error) {
 		ctx = store.WithFamily(ctx, eventFamily(raw))
 		if handled, err := runs.ArchiveAudit(ctx, raw); handled {

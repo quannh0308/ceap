@@ -311,3 +311,11 @@ test('the monthly cost check reads Cost Explorer and writes only the COST# month
     },
   });
 });
+
+test('a recipe flow that ends tells the API function to build the stored Models list again', () => {
+  template.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'ceap-test-model-list-changed',
+    EventPattern: Match.objectLike({ source: ['aws.states'], detail: Match.objectLike({ status: ['SUCCEEDED', 'FAILED', 'TIMED_OUT', 'ABORTED'] }) }),
+    Targets: [Match.objectLike({ Input: '{"modelsChanged":"a recipe flow ended"}' })],
+  });
+});

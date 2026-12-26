@@ -45,44 +45,33 @@ func (s *Server) record(ctx context.Context, e audit.Entry) error {
 	return err
 }
 
+// ListModels serves the caller's Models list from the stored list of their reach, built again when a change made it
+// old. Internal reads, such as a badge count, leave out the folded rows.
 func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject) (gen.ListModelsResponseObject, error) {
 	reach, err := readReach(ctx, req.Params.Unit)
 	if err != nil {
 		return nil, err
 	}
-	t := newStageTimer()
-	shown, folded, live, err := s.modelListRows(ctx, reach, t)
+	internal, _ := ctx.Value(internalModels{}).(bool)
+	skip, _ := ctx.Value(skipViewChecks{}).(bool)
+	whole := req.Params.Unit == nil
+	started := time.Now()
+	list, err := s.readModelList(ctx, reach, listParts{sources: !skip, surface: whole, views: whole && !skip && !internal, groups: req.Params.GroupBy != nil})
 	if err != nil {
 		return nil, err
 	}
-	internal, _ := ctx.Value(internalModels{}).(bool)
+	if whole && !skip && !internal {
+		s.timeStoredRead(ctx, modelsRead, time.Since(started))
+	}
+	out := gen.ModelList{Items: slices.Clone(list.Items)}
 	if internal {
-		folded = nil
+		out.Items = slices.DeleteFunc(out.Items, func(r gen.ModelRow) bool { return r.Folded != nil && *r.Folded })
 	}
-	skip, _ := ctx.Value(skipViewChecks{}).(bool)
-	out := gen.ModelList{Items: nameApart(s.convertModelRows(ctx, shown))}
-	if !skip {
-		out.Items = s.sourceModelRows(ctx, out.Items)
-		t.mark("convert and sources")
-	}
-	foldedItems := s.foldedRows(ctx, folded, live)
-	if req.Params.Unit == nil {
-		s.checkModelsSurface(ctx, live, append(slices.Clone(out.Items), foldedItems...))
-		if !skip && !internal {
-			s.checkModelViews(ctx, out.Items)
-			t.mark("model views")
-		}
-	}
-	t.log(ctx, "the Models list")
 	if req.Params.GroupBy != nil {
-		groups, err := s.groupModels(ctx, out.Items)
-		if err != nil {
-			return nil, err
-		}
+		groups := slices.Clone(list.Groups)
 		out.Groups = &groups
 	}
-	out.Items = append(out.Items, foldedItems...)
-	if req.Params.Unit == nil && !skip && !internal {
+	if whole && !skip && !internal {
 		s.keepListed(ctx, out.Items)
 	}
 	return gen.ListModels200JSONResponse(out), nil
