@@ -2018,6 +2018,11 @@ Lane Q fills this.
   id, ARN, job, run or log name and is left as it is; a snake_case word with digits is a name, not a key. So
   "ceap-dev-r-01MAQZ3PMJ4T2641J29HCAEVBV-xgboost-sagemaker" and "jr_0123456789abcdef1234567" reach the owner
   unchanged, and "1234567 rows" still reads "1,234,567 rows".
+- **CEAP's earlier sentences stay its own.** Run records written before CEAP marked its stop sentences hold them
+  unmarked. `ownedLines` lists them for any stored record: the stop, time-limit and flow-failure sentences ("This run
+  was stopped before it finished..."), "resumed as r-...", and the old expiry text, which `earlierWords` reads as
+  today's "No one approved this run in 7 days, so it expired.". Each matches only from the start of the line, and
+  the expiry text only whole, so raw text after it still reads as raw.
 - **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
   "recipe x version 99", a block key "version n of the b block of recipe x", any other key "a stored record"), drops
   any non-word character left at the start (a line that opens on a quoted value with its closing quote keeps it), and never leaves an owner line empty ("the step could not finish; the stage's logs

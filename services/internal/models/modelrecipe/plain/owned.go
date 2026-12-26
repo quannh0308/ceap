@@ -10,11 +10,15 @@ import (
 // refusals. Any other text, whatever its shape, is raw and reads as an unexpected error of its step.
 var (
 	ownedMarks = []string{"permanent: ", "BlockError: ", "refused: "}
-	// ownedLines are the refusals the runner wrote before it marked them; stored runs still hold them.
+	// ownedLines are the sentences the runner wrote before it marked them (refusals, stops, expiry); stored runs still hold them.
 	ownedLines = regexp.MustCompile(`^(the chain check refused the run before any spend: |resumed as r-|recipe train candidates did not start: |` +
 		`paused after \d+ failed runs|the recipe has no live version|a flow input names|recipe version \d+ cannot be read|` +
-		`A step stopped on an error CEAP did not expect|The \w+ step stopped on an error CEAP did not expect|CEAP could not read )`)
-	denied = regexp.MustCompile(`(?i)(access ?denied|not authorized to perform|status ?code:? ?403|\b403 forbidden|accessdeniedexception)`)
+		`A step stopped on an error CEAP did not expect|The \w+ step stopped on an error CEAP did not expect|CEAP could not read |` +
+		`This run was stopped before it finished|This run passed the time limit of a recipe flow|This run's flow failed outside its blocks|` +
+		`expired: no one approved in 7 days$)`)
+	// earlierWords are CEAP's earlier sentences that now read in its current words.
+	earlierWords = map[string]string{"expired: no one approved in 7 days": "No one approved this run in 7 days, so it expired."}
+	denied       = regexp.MustCompile(`(?i)(access ?denied|not authorized to perform|status ?code:? ?403|\b403 forbidden|accessdeniedexception)`)
 )
 
 // Denied says whether a raw failure is an access denial, in any layer's words.
@@ -67,6 +71,9 @@ func Owned(s string) (string, bool) {
 	}
 	if words == "" {
 		return "", false
+	}
+	if w, ok := earlierWords[words]; ok {
+		return w, true
 	}
 	return words, marked || ownedLines.MatchString(words)
 }

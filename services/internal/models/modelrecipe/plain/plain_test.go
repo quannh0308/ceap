@@ -459,3 +459,24 @@ func TestTheDigitsOfAnIdStayWholeAndOnlyStandaloneCountsAreGrouped(t *testing.T)
 		t.Errorf("an ARN's digits were grouped: %q", got)
 	}
 }
+
+func TestCEAPsEarlierUnmarkedRunSentencesReadAsItsOwnWords(t *testing.T) {
+	for stored, want := range map[string]string{
+		"This run was stopped before it finished. The blocks after the last one shown did not run.":                         "This run was stopped before it finished. The blocks after the last one shown did not run.",
+		"This run passed the time limit of a recipe flow and was stopped. The blocks after the last one shown did not run.": "This run passed the time limit of a recipe flow and was stopped. The blocks after the last one shown did not run.",
+		"This run's flow failed outside its blocks and recorded no reason. The stage's logs have the details.":              "This run's flow failed outside its blocks and recorded no reason. The stage's logs have the details.",
+		"expired: no one approved in 7 days":                                               "No one approved this run in 7 days, so it expired.",
+		"resumed as r-01MAQXVC2NDQDVDWABQ2CE0YZ4":                                          "Resumed as r-01MAQXVC2NDQDVDWABQ2CE0YZ4",
+		"the chain check refused the run before any spend: the recipe has no live version": "The chain check refused the run before any spend: the recipe has no live version",
+	} {
+		if _, ok := plain.Owned(stored); !ok {
+			t.Errorf("CEAP's earlier sentence is not read as its own: %q", stored)
+		}
+		if got := plain.Failure(stored); got != want {
+			t.Errorf("Failure(%q) = %q, want %q", stored, got, want)
+		}
+	}
+	if _, ok := plain.Owned("expired: no one approved in 7 days; {\"Error\":\"x\"}"); ok {
+		t.Error("an earlier sentence with text after it is read as CEAP's own")
+	}
+}
