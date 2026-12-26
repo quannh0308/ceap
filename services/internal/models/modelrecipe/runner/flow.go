@@ -51,7 +51,7 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 			r.recordFailedStep(ctx, req.Input, block, words, link)
 		}
 		if owned, _ := plain.Owned(raw); wasRaw || plain.Scrub(owned) != owned {
-			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "block", block, "error", raw)
+			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "block", block, "error", raw, "cause", string(req.Error))
 		}
 	}
 	if err := r.Store.FinishRun(ctx, req.Input, state, words); err != nil {

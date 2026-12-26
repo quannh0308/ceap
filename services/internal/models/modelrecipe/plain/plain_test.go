@@ -357,3 +357,10 @@ func TestALineOpeningOnAnyNonWordCharacterGetsItsSubject(t *testing.T) {
 		}
 	}
 }
+
+func TestADumpInsideCEAPsWordsKeepsTheWords(t *testing.T) {
+	glue := `{"AllocatedCapacity":2,"Arguments":{"--run id":"x"},"ErrorMessage":"Command failed with exit code 1","JobRunState":"FAILED"}`
+	if got := plain.Failure("permanent: the job failed: " + glue); got != "The job failed: an error CEAP did not expect; the stage's logs have it" {
+		t.Errorf("read %q", got)
+	}
+}

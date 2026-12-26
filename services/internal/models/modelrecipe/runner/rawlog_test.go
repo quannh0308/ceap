@@ -126,3 +126,24 @@ func TestCleanWordsAtFinishAreNotLoggedAsRaw(t *testing.T) {
 		t.Fatalf("clean words were logged as a raw error: %s", buf.String())
 	}
 }
+
+func TestTheFinishLogLineHoldsTheWholeCause(t *testing.T) {
+	g := newRig(t)
+	ctx := context.Background()
+	rec := mr.Recipe{Schema: mr.Schema, RecipeID: "subs-cause", Family: "telco", Table: "subs", Purpose: mr.PurposeClassify}
+	if err := g.store.PutVersion(ctx, rec, mr.Version{Version: 1, MadeBy: "owner", MadeHow: "person"}); err != nil {
+		t.Fatal(err)
+	}
+	in := mr.FlowInput{RecipeID: rec.RecipeID, RecipeVersion: 1, Flow: mr.FlowTrain, Mode: mr.ModeRun, RunID: "r-cause", Trigger: mr.TriggerManual}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	buf := captureLog(t)
+	cause := `{"Error":"Glue.JobRunFailed","Cause":"{\"AllocatedCapacity\":2,\"ErrorMessage\":\"Command failed with exit code 1\",\"Id\":\"jr_cause\"}"}`
+	if _, err := g.r.Handle(ctx, Request{Op: OpFinish, Input: in, Execution: "x", State: mr.RunFailed, Error: []byte(cause)}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "AllocatedCapacity") || !strings.Contains(buf.String(), "jr_cause") {
+		t.Fatalf("the log lost the whole cause: %s", buf.String())
+	}
+}

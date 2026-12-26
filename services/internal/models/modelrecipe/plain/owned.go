@@ -203,7 +203,7 @@ func Scrub(s string) string {
 		return s
 	}
 	if Dump(s) {
-		return dumpWords(s)
+		return dumpWords(strings.TrimSpace(s))
 	}
 	for again := true; again; {
 		again = false
@@ -237,9 +237,17 @@ func Dump(s string) bool {
 	return dumpStart.MatchString(s) || len(jsonKey.FindAllStringIndex(s, 4)) >= 4
 }
 
-// dumpWords is a dump in words by the kind of error it holds, so data never reaches the owner as a line.
+// dumpWords is a dump in words by the kind of error it holds, so data never reaches the owner as a line. CEAP's words
+// before a dump inside a line stay ("the job failed: <dump>" reads "the job failed: an error CEAP did not expect").
 func dumpWords(s string) string {
 	w := sdkWords(s)
+	if at := strings.IndexAny(s, "{["); at > 0 && !dumpStart.MatchString(s) {
+		lead := strings.TrimRight(s[:at], " :;,")
+		if Dump(lead) || lead == "" {
+			return strings.ToUpper(w[:1]) + w[1:]
+		}
+		return Scrub(lead) + ": " + w
+	}
 	return strings.ToUpper(w[:1]) + w[1:]
 }
 
