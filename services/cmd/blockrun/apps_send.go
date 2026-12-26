@@ -13,7 +13,7 @@ import (
 // list and writes one message per row; CEAP's own send then delivers through the recipe's route, approve mode and
 // rate limit. The app holds no route and no host.
 func sendAppHandler(ctx context.Context, in *runner.BlockInput) (runner.Handler, bool, error) {
-	if in.Recipe.IsPersonUnit() || in.Recipe.Unit.Kind == mr.UnitOrder {
+	if in.Recipe.NamesPeople() {
 		return runner.Handler{}, false, permanent("a list that names people takes no code send")
 	}
 	b, ba, err := readBundle(ctx, in.Recipe, mr.BlockSend, in.Version.App)

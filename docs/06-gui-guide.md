@@ -217,7 +217,12 @@ page. Each page has its own address, so you can share a link to it.
   box with its real name and the steps in order. On the left is what
   ran each step: one AWS Lambda function that runs several steps is
   drawn once, with an arrow to each step, and an AWS Glue job by its
-  job name. On the right is every AWS resource the steps' own calls
+  job name. The train step is drawn on the backend that trained the
+  newest run's model when that model's record names it, for example an
+  Amazon SageMaker AI training job, and on the job that ran the step
+  only when no record says (since fix round AZ). CEAP's own check of
+  the engineer view flags a train step drawn on another engine than
+  the one its newest run trained on. On the right is every AWS resource the steps' own calls
   read or wrote, such as Amazon S3 buckets, Amazon Athena tables and
   Amazon DynamoDB tables. A step or resource that no run record names
   is dashed and marked "proposed". A step opens its row in the table

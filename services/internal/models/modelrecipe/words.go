@@ -68,8 +68,11 @@ func blockWords(r Recipe, name string) string {
 func dataWords(r Recipe) string {
 	d, _ := Settings[DataSettings](r.Block(BlockData))
 	s := fmt.Sprintf("It reads %s, one row per %s.", r.Table, unitWords(r.Unit.Kind))
-	if r.Unit.Kind == UnitDataset {
+	switch r.Unit.Kind {
+	case UnitDataset:
 		s = fmt.Sprintf("It reads the whole of %s.", r.Table)
+	case UnitRow:
+		s = fmt.Sprintf("It reads %s and picks from its own rows.", r.Table)
 	}
 	if d.Population != "" {
 		s += " It keeps rows " + plain.Rule(d.Population) + "."
@@ -174,7 +177,7 @@ func UnitPlural(kind string) string {
 	switch kind {
 	case UnitZoneHour:
 		return "zone-hours"
-	case UnitDataset:
+	case UnitDataset, UnitRow:
 		return "rows"
 	case "":
 		return "units"

@@ -323,7 +323,7 @@ func fillBlocks(s PromptScope, r *Recipe, blocks map[string]map[string]any) []st
 }
 
 func setArmsAndApprove(r *Recipe, rp recipeReply) {
-	if r.IsPersonUnit() || r.Unit.Kind == UnitOrder {
+	if r.NamesPeople() {
 		r.Arms = Arms{Kind: ArmsSalted, Holdout: promptHoldout}
 		if rp.Holdout >= 0.05 && rp.Holdout <= 0.5 {
 			r.Arms.Holdout = rp.Holdout

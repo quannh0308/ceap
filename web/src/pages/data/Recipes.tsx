@@ -4,7 +4,7 @@ import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useApproveProposal, useCreateRecipe, useHideRecipe, useRecipes } from './recipeQueries';
-import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
+import { modelWords, purposeWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
 
 /** liveWords is the state line CEAP words by one rule for the list, the recipe page and the page check. */
@@ -97,7 +97,7 @@ function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; ti
       <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
       <RowNotes family={family} r={r} titles={titles} />
       <dl className="recipe-row-facts">
-        <div><dt>Purpose</dt><dd>{PURPOSE_WORDS[r.purpose] ?? r.purpose}</dd></div>
+        <div><dt>Purpose</dt><dd>{purposeWords(r.purpose)}</dd></div>
         <PickFacts r={r} />
         <div><dt>State</dt><dd>{liveWords(r)}</dd></div>
       </dl>
@@ -128,7 +128,7 @@ function ProposedList({ family, recipes, titles }: { family: string; recipes: Re
             {r.proposedWhy && <p className="muted">{r.proposedWhy}</p>}
             <RowNotes family={family} r={r} titles={titles} />
             <dl className="recipe-row-facts">
-              <div><dt>Purpose</dt><dd>{PURPOSE_WORDS[r.purpose] ?? r.purpose}</dd></div>
+              <div><dt>Purpose</dt><dd>{purposeWords(r.purpose)}</dd></div>
               <PickFacts r={r} />
             </dl>
             <ApproveButton family={family} r={r} />

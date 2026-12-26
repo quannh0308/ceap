@@ -187,7 +187,7 @@ func writeCopy(ctx context.Context, in *runner.BlockInput, units []Unit, setting
 	if _, err := rand.Read(salt); err != nil {
 		return err
 	}
-	person := in.Recipe.IsPersonUnit() || in.Recipe.Unit.Kind == mr.UnitOrder
+	person := in.Recipe.NamesPeople()
 	cp := appCopy{RecipeID: in.Flow.RecipeID, Purpose: in.Recipe.Purpose, Settings: settings, Units: make([]map[string]any, 0, len(units))}
 	keys := appKeys{Keys: map[string]string{}}
 	for j := range units {

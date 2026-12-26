@@ -17,10 +17,23 @@ func (s *Server) unitNoun(ctx context.Context, f home.Family, r mr.Recipe) strin
 	if table := s.outcomeRows(ctx, f, r); table != "" {
 		return home.Plural(f.Noun(table))
 	}
-	if r.Unit.Kind == mr.UnitDataset {
+	if r.Unit.Kind == mr.UnitDataset || r.Unit.Kind == mr.UnitRow {
 		return home.Plural(f.Noun(cmpText(r.Table == "", f.ID, r.Table)))
 	}
 	return mr.UnitPlural(r.Unit.Kind)
+}
+
+// rowsNoun is how a count of a recipe's units reads on any surface: a recipe on the rows of its table counts them by
+// the table's own row noun, such as card payments; any other recipe by its unit.
+func (s *Server) rowsNoun(ctx context.Context, r mr.Recipe) string {
+	if r.Unit.Kind != mr.UnitRow {
+		return mr.UnitPlural(r.Unit.Kind)
+	}
+	f, _, err := s.loadFamily(ctx, r.Family)
+	if err != nil {
+		return mr.UnitPlural(r.Unit.Kind)
+	}
+	return home.Plural(f.Noun(cmpText(r.Table == "", f.ID, r.Table)))
 }
 
 // outcomeRows is the table whose rows the family outcome a recipe learns is about, or "" when it learns none: a

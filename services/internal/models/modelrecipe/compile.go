@@ -221,7 +221,7 @@ func planUnit(p brain.Plan, o brain.Outcome) (kind string, key []string) {
 		return UnitCustomer, []string{p.Orders.Person}
 	}
 	if o.Custom != nil && o.Custom.Key != "" {
-		return UnitCustomer, []string{o.Custom.Key}
+		return unitOf([]string{o.Custom.Key}), []string{o.Custom.Key}
 	}
 	return UnitCustomer, []string{"customer"}
 }
@@ -277,17 +277,24 @@ func baseRecipe(name, family, table, purpose, unit string, key []string) Recipe 
 	return r
 }
 
+// keyWords are the words a key column carries for each entity CEAP knows, in the order they are tried.
+var keyWords = []struct{ word, unit string }{
+	{"zone", UnitZoneHour}, {"place", UnitZoneHour}, {"subscriber", UnitSubscriber}, {"card", UnitCard},
+	{"account", UnitAccount}, {"nameorig", UnitAccount}, {"order", UnitOrder}, {"invoice", UnitOrder}, {"pickup", UnitTrip},
+	{"dropoff", UnitTrip}, {"trip", UnitTrip}, {"customer", UnitCustomer}, {"client", UnitCustomer}, {"buyer", UnitCustomer},
+	{"shopper", UnitCustomer}, {"user", UnitCustomer},
+}
+
+// unitOf is the entity a key names, by the words its columns carry; a key that names no known entity is the rows of
+// the recipe's own table.
 func unitOf(key []string) string {
 	joined := strings.ToLower(strings.Join(key, " "))
-	for _, m := range []struct{ word, unit string }{
-		{"zone", UnitZoneHour}, {"place", UnitZoneHour}, {"subscriber", UnitSubscriber}, {"card", UnitCard},
-		{"account", UnitAccount}, {"order", UnitOrder}, {"invoice", UnitOrder}, {"pickup", UnitTrip}, {"dropoff", UnitTrip}, {"trip", UnitTrip},
-	} {
+	for _, m := range keyWords {
 		if strings.Contains(joined, m.word) {
 			return m.unit
 		}
 	}
-	return UnitCustomer
+	return UnitRow
 }
 
 func actionsToMaps(actions []program.Action) []map[string]any {

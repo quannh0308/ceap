@@ -99,12 +99,13 @@ export function describeStepCost(s: FlowStep): string | undefined {
   return s.costUsd === undefined ? undefined : describeUsd(s.costUsd);
 }
 
-/** consoleLink is the AWS console page of what ran a step, for the engineer view only: a Glue job's runs, or a Lambda
- * function's log events filtered to the run id. */
+/** consoleLink is the AWS console page of what ran a step, for the engineer view only: a Glue job's runs, a SageMaker
+ * training job, or a Lambda function's log events filtered to the run id. */
 export function consoleLink(region: string | undefined, s: FlowStep): string | undefined {
   const e = s.engineer;
   if (!region || !e?.resource) return undefined;
   if (e.service === 'glue') return `https://${region}.console.aws.amazon.com/gluestudio/home?region=${region}#/job/${encodeURIComponent(e.resource)}/runs`;
+  if (e.service === 'sagemaker') return `https://${region}.console.aws.amazon.com/sagemaker/home?region=${region}#/jobs/${encodeURIComponent(e.resource)}`;
   if (e.service === 'lambda') {
     const group = encodeURIComponent(encodeURIComponent(`/aws/lambda/${e.resource}`)).replace(/%/g, '$');
     const filter = e.runId ? `$3FfilterPattern$3D${encodeURIComponent(`"${e.runId}"`).replace(/%/g, '$25')}` : '';

@@ -156,7 +156,7 @@ export function resolveLink(id: string, link?: string): string | undefined {
   return `/data/${id}/${link}`;
 }
 
-const SERVICE_ICONS: Record<string, string> = { stepfunctions: 'stepfunctions', glue: 'glue', eventbridge: 'eventbridge', scheduler: 'scheduler', lambda: 'lambda', run_status: 'run_status' };
+const SERVICE_ICONS: Record<string, string> = { stepfunctions: 'stepfunctions', glue: 'glue', eventbridge: 'eventbridge', scheduler: 'scheduler', lambda: 'lambda', run_status: 'run_status', sagemaker: 'sagemaker' };
 
 function stepText(text?: string): string | undefined {
   if (!text) return undefined;

@@ -10,11 +10,11 @@ import { BlockDetail } from './RecipeBlock';
 import { PickedLists } from './PickedLists';
 import { useAccept, useRollback, useStartExperiment, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, chainsOf, isFinder, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
-  runsOf, scheduleOf, scheduleWords, settingsDiff, shortDay, unitWords, viewBlock,
+  BLOCK_TITLES, CHAINS, chainsOf, isFinder, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
+  purposeWords, runsOf, scheduleOf, scheduleWords, settingsDiff, shortDay, viewBlock,
   type BlockName, type ChainName, type RecipeDetail, type RecipeJson, type RecipeVersionInfo,
 } from './recipeWords';
-import { useRecipe } from './recipeQueries';
+import { useRecipe, useRecipeUnits } from './recipeQueries';
 import { useSession } from '../../auth/session';
 import { readClaims } from '../../lib/access';
 import '../../styles/recipes.css';
@@ -51,9 +51,9 @@ function pointerWords(d: RecipeDetail, me: string[]): string {
   return `Live: version ${live.recipeVersion}${who}; ${modelWords(live.modelVersion)} since ${shortDay(live.acceptedAt)}, when a new run passed its bar again`;
 }
 
-function summaryWords(r: RecipeJson, d: RecipeDetail): string {
+function summaryWords(r: RecipeJson, d: RecipeDetail, units: string): string {
   const send = d.words.find((w) => w.block === 'send')?.sentence;
-  return [PURPOSE_WORDS[r.purpose ?? ''] ?? r.purpose, unitWords(r.unit?.kind), send].filter(Boolean).join(' · ');
+  return [purposeWords(r.purpose, r.unit?.kind), r.unit?.kind ? units : '', send].filter(Boolean).join(' · ');
 }
 
 function changedLines(detail: RecipeDetail, next: RecipeVersionInfo): string[] {
@@ -119,6 +119,7 @@ function chainTimes(detail: RecipeDetail, chain: string, schedule: string): { ne
 
 function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (typeof CHAINS)[number] }) {
   const recipe = detail.recipe as RecipeJson;
+  const units = useRecipeUnits(family, recipeId, recipe.unit?.kind);
   const schedule = scheduleOf(recipe, chain.flow);
   const { next, nextWords } = chainTimes(detail, chain.chain, schedule);
   if (chain.chain === 'events' && runsOf(detail.runs, 'events').length === 0) return null;
@@ -136,7 +137,7 @@ function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (ty
         {chain.blocks.map((b) => (
           <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
             source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
-            next={next} nextWords={nextWords} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} unit={recipe.unit?.kind} />
+            next={next} nextWords={nextWords} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} units={units} />
         ))}
       </ol>
     </section>
@@ -230,10 +231,11 @@ function RecipeView(props: PageProps) {
   const [params] = useSearchParams();
   const recipe = detail.recipe as RecipeJson;
   const open = params.get('block') as BlockName | null;
+  const units = useRecipeUnits(family, recipeId, recipe.unit?.kind);
   return (
     <div className="recipe-page">
       <PageHeader title={recipe.title ?? recipeId} subtitle={liveWords(detail, me)}>
-        <p className="recipe-summary">{summaryWords(recipe, detail)}</p>
+        <p className="recipe-summary">{summaryWords(recipe, detail, units)}</p>
         <Link to={`/data/${family}/recipes`} className="back-link">All recipes</Link>
       </PageHeader>
       {(detail.checks ?? []).length > 0 && (

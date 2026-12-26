@@ -50,8 +50,9 @@ type DiagramEdge struct {
 }
 
 // diagramOf draws a recipe flow's diagram from its blocks and the run that marked its steps, or from its blocks
-// alone when it never ran, every node then proposed.
-func diagramOf(f *Flow, machine string, blocks []string, run *modelrecipe.Run) *Diagram {
+// alone when it never ran, every node then proposed. The train step is drawn on the backend that trained the run's
+// model when its record says, so a run that trained on SageMaker never reads as trained on Glue.
+func diagramOf(f *Flow, machine string, blocks []string, run *modelrecipe.Run, t Trained) *Diagram {
 	d := &Diagram{Machine: machine, MachineState: NodeProposed}
 	if run != nil {
 		d.MachineState = NodeInUse
@@ -62,7 +63,7 @@ func diagramOf(f *Flow, machine string, blocks []string, run *modelrecipe.Run) *
 		recorded := false
 		if run != nil {
 			st, ok := run.Blocks[b]
-			ran, recorded = st.RanOf(), ok
+			ran, recorded = engineOf(b, st, run, t), ok
 		}
 		state, detail := NodeInUse, ""
 		switch {
@@ -120,7 +121,7 @@ var serviceKinds = map[string]string{
 	"S3": "s3", "DynamoDB": "ddb", "Athena": "athena", "Glue": "glue", "Lambda": "lambda", "SFN": "sfn", "SNS": "sns", "SQS": "sqs",
 	"EventBridge": "eventbridge", "Scheduler": "scheduler", "Bedrock Runtime": "bedrock", "Bedrock": "bedrock", "S3Tables": "s3tables",
 	"S3Vectors": "s3vectors", "API Gateway": "apigw", "ApiGatewayManagementApi": "apigw", "Secrets Manager": "secrets", "CloudWatch": "cloudwatch",
-	"Firehose": "firehose", "SES": "ses", "SESv2": "ses",
+	"Firehose": "firehose", "SES": "ses", "SESv2": "ses", "SageMaker": "sagemaker", "SageMaker Runtime": "sagemaker",
 }
 
 func serviceKind(id string) string {

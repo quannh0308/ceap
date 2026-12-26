@@ -11,7 +11,7 @@ export const SERVICE_NAMES: Record<string, string> = {
   lambda: 'AWS Lambda', glue: 'AWS Glue', s3: 'Amazon S3', ddb: 'Amazon DynamoDB', athena: 'Amazon Athena', sfn: 'AWS Step Functions',
   sns: 'Amazon SNS', sqs: 'Amazon SQS', eventbridge: 'Amazon EventBridge', scheduler: 'EventBridge Scheduler', bedrock: 'Amazon Bedrock',
   s3tables: 'Amazon S3 Tables', s3vectors: 'Amazon S3 Vectors', apigw: 'Amazon API Gateway', secrets: 'AWS Secrets Manager',
-  cloudwatch: 'Amazon CloudWatch', firehose: 'Amazon Data Firehose', ses: 'Amazon SES',
+  cloudwatch: 'Amazon CloudWatch', firehose: 'Amazon Data Firehose', ses: 'Amazon SES', sagemaker: 'Amazon SageMaker AI',
 };
 
 /** PROPOSED_WORDS say why a step is drawn proposed, by the detail the server gives it. */

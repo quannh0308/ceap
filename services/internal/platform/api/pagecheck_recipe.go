@@ -31,6 +31,7 @@ func (s *Server) checkRecipePage(ctx context.Context, family, title string, out 
 	}
 	hits := append(recipePageHits(out, w.units), stateHits(state, m)...)
 	hits = append(hits, s.refusedLiveHits(ctx, family, out)...)
+	hits = append(hits, s.unitHits(ctx, family, out)...)
 	if noun != "" && w.units != noun {
 		hits = append(hits, fmt.Sprintf("The recipe counts what it picks as %s, but the outcome it learns is about %s.", w.units, noun))
 	}
@@ -71,6 +72,27 @@ func (s *Server) refusedLiveHits(ctx context.Context, family string, out *gen.Re
 		}
 	}
 	return hits
+}
+
+// unitHits is CEAP's check that a recipe's unit words name what its key names, on any family: a recipe that calls
+// its picks people while its key names no person, or another entity, reads wrong on every page that counts them.
+func (s *Server) unitHits(ctx context.Context, family string, out *gen.RecipeDetail) []string {
+	raw, err := json.Marshal(out.Recipe)
+	if err != nil {
+		return nil
+	}
+	r, err := mr.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	f, _, err := s.loadFamily(ctx, family)
+	if err != nil {
+		return nil
+	}
+	if words := mr.UnitMismatch(r, factsOf(f).Units); words != "" {
+		return []string{words}
+	}
+	return nil
 }
 
 func recipePageHits(out *gen.RecipeDetail, noun string) []string {

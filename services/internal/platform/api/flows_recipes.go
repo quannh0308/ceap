@@ -56,9 +56,9 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		score, _ := mr.Settings[mr.ScoreSettings](r.Block(mr.BlockScore))
 		rf.Schedules[mr.FlowTrain], rf.Schedules[mr.FlowScore] = train.Schedule, score.Schedule
 		rf.Refused = s.refusedOutcome(ctx, r.Family, train.Model, live.Champion.Version)
-		rf.Units, rf.Rules = mr.UnitPlural(r.Unit.Kind), filterRules(r)
+		rf.Units, rf.Rules = s.rowsNoun(ctx, r), filterRules(r)
 	} else {
-		rf.Units, rf.Draft = draftUnits(ctx, d, sum.RecipeID), true
+		rf.Units, rf.Draft = s.draftUnits(ctx, d, sum.RecipeID), true
 	}
 	for _, flow := range []string{mr.FlowTrain, mr.FlowScore} {
 		if f, err := d.Store.GetFails(ctx, sum.RecipeID, flow); err == nil && f.Paused {
@@ -66,8 +66,29 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		}
 	}
 	runs, err := d.Store.Runs(ctx, sum.RecipeID, recipeFlowRuns)
-	rf.Runs = runs
+	rf.Runs, rf.Trained = runs, trainedOn(ctx, d, sum.RecipeID, runs)
 	return rf, err
+}
+
+// trainedOn is what trained the model of a recipe's newest train run, by that model's own record, so the Pipeline
+// draws the train step on the backend the run used; it is empty when the run made no model or its record does not say.
+func trainedOn(ctx context.Context, d RecipeDeps, recipeID string, runs []mr.Run) pipeline.Trained {
+	var newest *mr.Run
+	for i := range runs {
+		r := &runs[i]
+		if r.Flow == mr.FlowTrain && r.Input.Mode != mr.ModeSingle && (newest == nil || r.StartedAt.After(newest.StartedAt)) {
+			newest = r
+		}
+	}
+	if newest == nil || newest.TrainedVersion() == 0 {
+		return pipeline.Trained{}
+	}
+	m, err := d.Store.GetModel(ctx, recipeID, newest.TrainedVersion())
+	if err != nil || m.Backend == "" {
+		return pipeline.Trained{}
+	}
+	_, job, _ := strings.Cut(m.JobArn, "/")
+	return pipeline.Trained{RunID: newest.RunID, Backend: m.Backend, Job: job}
 }
 
 // filterRules are a recipe's filter rules by name, so a set-aside reason reads by what its rule checks.
@@ -81,7 +102,7 @@ func filterRules(r mr.Recipe) map[string]string {
 }
 
 // draftUnits names the units of a recipe that is not live yet, from its first version.
-func draftUnits(ctx context.Context, d RecipeDeps, recipeID string) string {
+func (s *Server) draftUnits(ctx context.Context, d RecipeDeps, recipeID string) string {
 	v, err := d.Store.GetVersion(ctx, recipeID, 1)
 	if err != nil {
 		return ""
@@ -90,7 +111,7 @@ func draftUnits(ctx context.Context, d RecipeDeps, recipeID string) string {
 	if err != nil {
 		return ""
 	}
-	return mr.UnitPlural(r.Unit.Kind)
+	return s.rowsNoun(ctx, r)
 }
 
 // refusedOutcome is why CEAP refused the last run of a migrated outcome that has no model yet, or "".

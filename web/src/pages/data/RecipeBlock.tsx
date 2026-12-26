@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
-import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
+import { useProposeBlock, useRecipeUnits, useStartRecipeRun } from './recipeQueries';
 import {
   BLOCK_TITLES, blockRole, CHAINS, blockSettings, blockFacts, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
   proposedVersion, settingsDiff, settingLabel, settingsWords, sourceWords, viewBlock,
@@ -184,11 +184,12 @@ function LastRun({ detail, block, me = [] }: { detail: RecipeDetail; block: Bloc
 }
 
 /** BlockIntro says what the block does, what filled it and its last sentence. */
-function BlockIntro({ recipe, detail, block }: { recipe: RecipeJson; detail: DetailProps['detail']; block: DetailProps['block'] }) {
+function BlockIntro({ family, recipeId, recipe, detail, block }: { family: string; recipeId: string; recipe: RecipeJson; detail: DetailProps['detail']; block: DetailProps['block'] }) {
   const b = recipe.blocks?.[block];
+  const units = useRecipeUnits(family, recipeId, recipe.unit?.kind);
   return (
     <>
-      <p>{`${blockRole(block, recipe.unit?.kind)} Filled by ${sourceWords(b?.source)}.`}</p>
+      <p>{`${blockRole(block, recipe.unit?.kind, units)} Filled by ${sourceWords(b?.source)}.`}</p>
       <p>{detail.words.find((w) => w.block === block)?.sentence}</p>
     </>
   );
@@ -200,7 +201,7 @@ export function BlockDetail({ family, recipeId, detail, block, me }: DetailProps
   const b = recipe.blocks?.[block];
   return (
     <Card title={`${BLOCK_TITLES[block]} block`} label="Block detail" actions={<Link to={`/data/${family}/recipes/${recipeId}`}>Close</Link>}>
-      <BlockIntro recipe={recipe} detail={detail} block={block} />
+      <BlockIntro family={family} recipeId={recipeId} recipe={recipe} detail={detail} block={block} />
       <SettingsList settings={b?.settings} />
       <LastRun detail={detail} block={block} me={me} />
       <RunBlock family={family} recipeId={recipeId} detail={detail} block={block} />

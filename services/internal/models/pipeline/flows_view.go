@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -68,14 +69,14 @@ type Reason struct {
 
 // recordStep copies what a block's run record says onto its step: counts, cost, the reasons it set units aside and,
 // for an engineer, what ran it and what it wrote. A value the record lacks stays absent.
-func recordStep(s *FlowStep, block string, st modelrecipe.BlockState, run *modelrecipe.Run, rules map[string]string, links stepLinks) {
+func recordStep(s *FlowStep, block string, st modelrecipe.BlockState, run *modelrecipe.Run, rf *RecipeFlow, links stepLinks) {
 	s.Group = blockGroups[block]
 	if st.In > 0 || st.Out > 0 || st.Rejected > 0 {
 		s.In, s.Out, s.Rejected, s.Counted = st.In, st.Out, st.Rejected, true
 	}
-	ran := st.RanOf()
+	ran := engineOf(block, st, run, rf.Trained)
 	s.CostUSD, s.CostKnown = st.CostUSD, true
-	s.Reasons = reasonsOf(ran.Reasons, rules)
+	s.Reasons = reasonsOf(ran.Reasons, rf.Rules)
 	if s.Engineer == nil {
 		return
 	}
@@ -87,6 +88,18 @@ func recordStep(s *FlowStep, block string, st modelrecipe.BlockState, run *model
 	e.Tables = slices.Sorted(mapValues(ran.Tables))
 	e.Record = links.record(block, run.RunID)
 	e.RunID = run.RunID
+}
+
+// engineOf is what ran a block of a run, by what its records say: the train block of the run whose model record names
+// the backend that trained it is drawn on that backend and its job, and every other block on the function or job
+// that ran it.
+func engineOf(block string, st modelrecipe.BlockState, run *modelrecipe.Run, t Trained) modelrecipe.Ran {
+	ran := st.RanOf()
+	if block != modelrecipe.BlockTrain || run == nil || t.RunID != run.RunID || t.Backend == "" || t.Backend == ran.Kind {
+		return ran
+	}
+	ran.Kind, ran.Resource = t.Backend, cmp.Or(t.Job, t.Backend+" training job")
+	return ran
 }
 
 type stepLinks struct{ family, recipe string }

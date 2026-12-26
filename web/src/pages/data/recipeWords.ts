@@ -56,11 +56,16 @@ export function unitPlural(kind?: string): string {
   return kind ? (UNIT_WORDS[kind] ?? `${kind.replace(/_/g, ' ')}s`) : 'units';
 }
 
-/** blockRole says what a block is for, by the plural of the recipe's own unit kind when it has one, so a recipe of
- * customers reads "Drops the customers that may not be asked". */
-export function blockRole(block: BlockName, kind?: string): string {
+/** unitsOf is how a recipe's picks read on its pages: the noun the server gives them, such as the table's own row noun
+ * for a recipe on a table's rows ("card payments"), else the plural of the recipe's unit kind. */
+export function unitsOf(kind?: string, noun?: string): string {
+  return noun && noun !== 'dataset' ? noun : unitPlural(kind);
+}
+
+/** blockRole says what a block is for, by the recipe's own units when it has them, so a recipe of customers reads
+ * "Drops the customers that may not be asked". */
+export function blockRole(block: BlockName, kind?: string, units = unitPlural(kind)): string {
   const role = BLOCK_ROLES[block];
-  const units = unitPlural(kind);
   if (units === 'units') return role;
   return role.replace(/\bunits\b/g, units).replace(/\beach unit\b/g, `each of the ${units}`);
 }
@@ -78,8 +83,18 @@ export function isSwappable(purpose: string | undefined, block: BlockName): bool
 }
 
 export const PURPOSE_WORDS: Record<string, string> = {
-  forecast: 'Forecast', classify: 'Predict who', rank: 'Rank', segment: 'Groups', anomaly: 'Unusual days', changes: 'What changed',
+  forecast: 'Forecast', classify: 'Predict which', rank: 'Rank', segment: 'Groups', anomaly: 'Unusual days', changes: 'What changed',
 };
+
+/** PERSON_KINDS are the unit kinds whose units are people, as CEAP's own recipe rules count them. */
+const PERSON_KINDS = ['customer', 'subscriber', 'card', 'account'];
+
+/** purposeWords names what a recipe does; a classify recipe on people predicts who, and one on anything else, such as
+ * the rows of a table, predicts which. */
+export function purposeWords(purpose?: string, kind?: string): string {
+  if (purpose === 'classify' && PERSON_KINDS.includes(kind ?? '')) return 'Predict who';
+  return PURPOSE_WORDS[purpose ?? ''] ?? purpose ?? '';
+}
 
 /** isFinder says a recipe only finds things: with no target, score or select block it learns and picks no targets. */
 export function isFinder(recipe: RecipeJson): boolean {
@@ -93,7 +108,7 @@ export function chainsOf(recipe: RecipeJson): typeof CHAINS {
 }
 
 const UNIT_WORDS: Record<string, string> = {
-  zone_hour: 'zone-hours', 'zone-hour': 'zone-hours', customer: 'customers', subscriber: 'subscribers', card: 'cards', account: 'accounts', order: 'orders',
+  zone_hour: 'zone-hours', 'zone-hour': 'zone-hours', customer: 'customers', subscriber: 'subscribers', card: 'cards', account: 'accounts', order: 'orders', row: 'rows', dataset: 'rows',
 };
 
 export function unitWords(kind?: string): string {

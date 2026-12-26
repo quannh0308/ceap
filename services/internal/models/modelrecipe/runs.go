@@ -165,6 +165,13 @@ type Run struct {
 	WorkedBefore time.Duration `json:"-" dynamodbav:"-"`
 }
 
+// TrainedVersion is the model version a train run trains, as its data block recorded it, or 0 when the record does
+// not say.
+func (r *Run) TrainedVersion() int {
+	n, _ := strconv.Atoi(r.Blocks[BlockData].RanOf().Facts["newModel"])
+	return n
+}
+
 // Worked is how long a finished run worked, with the time its resumed runs worked before they parked, and without
 // the wait for a person.
 func (r *Run) Worked() time.Duration {

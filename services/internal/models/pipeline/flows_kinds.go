@@ -605,6 +605,14 @@ type RecipeFlow struct {
 	Runs      []modelrecipe.Run
 	// Rules are the recipe's filter rules by name, so a step reads a set-aside reason by what the rule checks.
 	Rules map[string]string
+	// Trained is the engine the newest train run trained on, from the record of the model version it made.
+	Trained Trained
+}
+
+// Trained is what trained the model of one train run, by its model record: the backend, such as glue or sagemaker,
+// and the job's name when the record keeps it.
+type Trained struct {
+	RunID, Backend, Job string
 }
 
 var recipeKinds = map[string]string{
@@ -723,7 +731,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 			markRefused(f, rf.Refused)
 		}
 		if r.in.Engineer {
-			f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, nil)
+			f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, nil, Trained{})
 		}
 		return f
 	}
@@ -734,7 +742,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	}
 	f.Verdict, f.History, f.Model = verdictOf(f, &runs[0]), historyOf(runs), modelOf(r.in.Family.ID, rf.ID, &runs[0])
 	if r.in.Engineer {
-		f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, &runs[0])
+		f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, &runs[0], rf.Trained)
 	}
 	return f
 }
@@ -850,7 +858,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, rf *RecipeFlo
 		}
 		state, text := modelrecipe.Shown(st, units)
 		s.Text, s.Verdict, s.LastSeconds = text, st.Verdict, st.Seconds
-		recordStep(s, b, st, run, rf.Rules, links)
+		recordStep(s, b, st, run, rf, links)
 		switch state {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState

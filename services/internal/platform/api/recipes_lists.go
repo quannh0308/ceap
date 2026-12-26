@@ -45,7 +45,7 @@ func (s *Server) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsReque
 			continue
 		}
 		treated, holdout, sent, _ := l.Counts()
-		noun := mr.UnitPlural(r.Unit.Kind)
+		noun := s.rowsNoun(ctx, r)
 		row := gen.RecipeListRow{ListDate: openapi_types.Date{Time: day}, RunId: l.RunID, Treated: treated, Holdout: holdout, Sent: &sent, Practice: &l.Practice, UnitNoun: &noun}
 		if words := listMeasure(l.Measure, l.SendState); words != "" {
 			row.Measure = &words
@@ -105,9 +105,9 @@ func (s *Server) GetRecipeList(ctx context.Context, req gen.GetRecipeListRequest
 func (s *Server) listMembers(ctx context.Context, d RecipeDeps, r mr.Recipe, l *recipelists.List) gen.RecipeListRow {
 	treated, holdout, sent, _ := l.Counts()
 	day, _ := time.Parse(time.DateOnly, l.ListDate)
-	noun := mr.UnitPlural(r.Unit.Kind)
+	noun := s.rowsNoun(ctx, r)
 	row := gen.RecipeListRow{ListDate: openapi_types.Date{Time: day}, RunId: l.RunID, Treated: treated, Holdout: holdout, Sent: &sent, Practice: &l.Practice, UnitNoun: &noun}
-	if r.IsPersonUnit() || r.Unit.Kind == mr.UnitOrder {
+	if r.NamesPeople() {
 		why := "This list names people, so CEAP shows its counts only."
 		row.MembersHidden = &why
 		return row

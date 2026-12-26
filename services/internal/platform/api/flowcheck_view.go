@@ -1,11 +1,13 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
@@ -132,6 +134,29 @@ func diagramHits(f *gen.Flow) []string {
 		}
 	}
 	return hits
+}
+
+// trainEngineHits are the hits on train flows whose diagram draws the train step on another engine than the one the
+// model record of the flow's newest run says trained it, for any recipe and any backend.
+func trainEngineHits(f *gen.Flow, recipes []pipeline.RecipeFlow) []string {
+	if f.Diagram == nil || f.LastRun == nil {
+		return nil
+	}
+	for i := range recipes {
+		rf := &recipes[i]
+		t := rf.Trained
+		if pipeline.RecipeFlowID(mr.FlowTrain, rf.ID) != f.Id || t.Backend == "" || t.RunID != f.LastRun.RunId {
+			continue
+		}
+		for j := range f.Diagram.Nodes {
+			n := &f.Diagram.Nodes[j]
+			if n.Id == "step:"+mr.BlockTrain && derefText(n.Service) != t.Backend {
+				return []string{fmt.Sprintf("The diagram of the flow %q draws the step %q on %s, but its newest run trained on %s.",
+					f.Title, n.Name, cmp.Or(derefText(n.Service), "nothing"), t.Backend)}
+			}
+		}
+	}
+	return nil
 }
 
 // stepNodeHit is the hit on a step node that is drawn proposed though its step ran, so its record names no resource.

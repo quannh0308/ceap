@@ -35,6 +35,7 @@ ICONS = {
     "kms": SVC + "Arch_Security-Identity/48/Arch_AWS-Key-Management-Service_48.svg",
     "lambda": SVC + "Arch_Compute/48/Arch_AWS-Lambda_48.svg",
     "s3": SVC + "Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg",
+    "sagemaker": SVC + "Arch_Artificial-Intelligence/48/Arch_Amazon-SageMaker-AI_48.svg",
     "ses": SVC + "Arch_Business-Applications/48/Arch_Amazon-Simple-Email-Service_48.svg",
     "sfn": SVC + "Arch_Application-Integration/48/Arch_AWS-Step-Functions_48.svg",
     "sns": SVC + "Arch_Application-Integration/48/Arch_Amazon-Simple-Notification-Service_48.svg",

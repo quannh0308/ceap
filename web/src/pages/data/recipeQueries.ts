@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
-import type { BlockName } from './recipeWords';
+import { unitsOf, type BlockName } from './recipeWords';
 
 const POLL_MS = 15_000;
 
@@ -12,6 +12,12 @@ export function useRecipes(id: string, enabled = true) {
     enabled,
     queryFn: async () => readData(await api.GET('/families/{id}/recipes', { params: { path: { id } } })),
   });
+}
+
+/** useRecipeUnits is how a recipe's picks read, by the one noun the server gives them in the recipe list. */
+export function useRecipeUnits(id: string, rid: string, kind?: string): string {
+  const noun = useRecipes(id).data?.recipes.find((r) => r.recipeId === rid)?.unit;
+  return unitsOf(kind, noun);
 }
 
 export function useRecipe(id: string, rid: string) {

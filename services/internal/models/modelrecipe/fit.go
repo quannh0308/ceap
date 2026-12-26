@@ -156,6 +156,7 @@ var (
 		UnitAccount:    words(`account accounts client clients holder holders loan loans borrower borrowers`),
 		UnitOrder:      words(`order orders buyer buyers purchase purchases`),
 		UnitTrip:       words(`trip trips ride rides rider riders journey journeys`),
+		UnitRow:        words(`row rows record records entry entries`),
 	}
 	measureWords = map[string][]string{
 		"rides": words(`busy busier busiest quiet quieter quietest demand rides ride trips trip pickups crowded peak peaks`),

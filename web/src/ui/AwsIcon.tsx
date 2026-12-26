@@ -6,12 +6,13 @@ export const ICON_FILES: Record<string, string> = {
   s3tables: 's3tables', athena: 'athena', glue: 'glue', stepfunctions: 'sfn', lambda: 'lambda', eventbridge: 'rule', scheduler: 'scheduler',
   run_status: 'user', sfn: 'sfn', s3: 's3', ddb: 'ddb', sns: 'sns', sqs: 'sqs', bedrock: 'bedrock', s3vectors: 's3vectors', apigw: 'apigw',
   secrets: 'secrets', cloudwatch: 'cloudwatch', firehose: 'firehose', ses: 'ses', cloud: 'cloud', app: 'app', internet: 'internet',
+  sagemaker: 'sagemaker',
 };
 
 const GLYPHS: Record<string, string> = {
   users: '👥', document: '▤', chart: '▦', gear: '⚙', search: '⌕', chat: '✉', s3tables: '▤', athena: '▦', glue: '⚙', stepfunctions: '⇶',
   lambda: 'λ', eventbridge: '⚡', scheduler: '⏲', run_status: '☺', sfn: '⇶', s3: '▤', ddb: '▥', sns: '✉', sqs: '☰', bedrock: '✦',
-  s3vectors: '⋮', apigw: '⇄', secrets: '🔒', cloudwatch: '◔', firehose: '⇢', ses: '✉', cloud: '☁', app: '▣', internet: '◎',
+  s3vectors: '⋮', apigw: '⇄', secrets: '🔒', cloudwatch: '◔', firehose: '⇢', ses: '✉', cloud: '☁', app: '▣', internet: '◎', sagemaker: '◈',
 };
 
 export function iconUrl(name: string): string | undefined {

@@ -10,6 +10,7 @@ import (
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/finders"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
@@ -33,6 +34,7 @@ func factsOf(f home.Family) mr.Facts {
 	for i := range f.Members {
 		t := f.Members[i].Table
 		facts.Columns[t.Dataset] = tableUnits(facts.Units, t)
+		addRowUnit(facts.Units, t, f.Noun(t.Dataset))
 		facts.Words, facts.Values = append(facts.Words, tableWords(f, t)...), append(facts.Values, tableValues(t)...)
 		facts.Words = append(facts.Words, codeLabels(f, t)...)
 		if p, ok := cube.BuildPlan(t); ok && p.Shape == cube.ShapeTrip {
@@ -75,6 +77,23 @@ func tableUnits(units map[string][]string, t business.Table) []string {
 		addUnit(units, name)
 	}
 	return names
+}
+
+// addRowUnit gives the family a row unit, so a recipe on a table's own rows can be saved: the first column that names
+// one row of its table, such as row_id or transaction_id, else the key CEAP read for the table.
+func addRowUnit(units map[string][]string, t business.Table, noun string) {
+	if _, ok := units[mr.UnitRow]; ok {
+		return
+	}
+	for i := range t.Columns {
+		if name := t.Columns[i].Name; check.NamesItsRow(name, t.Dataset, noun) {
+			units[mr.UnitRow] = []string{name}
+			return
+		}
+	}
+	if len(t.Key) > 0 {
+		units[mr.UnitRow] = t.Key
+	}
 }
 
 func addUnit(units map[string][]string, column string) {

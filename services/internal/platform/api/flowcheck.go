@@ -55,6 +55,7 @@ func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows, re
 		hits = append(hits, flowViewHits(f)...)
 		engineer = append(engineer, engineerViewHits(f)...)
 		engineer = append(engineer, diagramHits(f)...)
+		engineer = append(engineer, trainEngineHits(f, recipes)...)
 	}
 	s.recordSurfaceCheck(ctx, family, "pipeline", "Pipeline", hits)
 	if fs.Engineer {

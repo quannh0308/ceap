@@ -28,6 +28,9 @@ const (
 	UnitOrder      = "order"
 	UnitDataset    = "dataset"
 	UnitTrip       = "trip"
+	// UnitRow is a recipe whose key names no known entity: it picks the rows of its own table, named by the table's
+	// own row noun, such as card payments.
+	UnitRow = "row"
 )
 
 const (
@@ -85,7 +88,7 @@ const MaxSelectN = 100_000
 
 var (
 	Purposes = []string{PurposeForecast, PurposeRank, PurposeClassify, PurposeSegment}
-	Units    = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder, UnitTrip, UnitDataset}
+	Units    = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder, UnitTrip, UnitRow, UnitDataset}
 	Finders  = []string{PurposeAnomaly, PurposeChanges}
 	Persons  = []string{UnitCustomer, UnitSubscriber, UnitCard, UnitAccount}
 	Flows    = map[string][]string{
@@ -153,6 +156,13 @@ func Parse(raw []byte) (Recipe, error) {
 }
 
 func (r Recipe) IsPersonUnit() bool { return slices.Contains(Persons, r.Unit.Kind) }
+
+// NamesPeople says a recipe's list may name people: a list of people, of orders, or of the rows of a table, whose
+// rows can belong to a person even when the recipe's key names none. Such a list shows counts only and takes no code
+// send.
+func (r Recipe) NamesPeople() bool {
+	return r.IsPersonUnit() || r.Unit.Kind == UnitOrder || r.Unit.Kind == UnitRow
+}
 
 func (r Recipe) Block(name string) Block { return r.Blocks[name] }
 
