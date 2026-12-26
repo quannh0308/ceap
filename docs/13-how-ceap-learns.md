@@ -566,8 +566,8 @@ shares) and above 0.2 reads as drifted.
   event lane builds the row from the event with that one shared step (`recipefeatures`). A row built from the
   record and history gets the `score` and calibrated `chance` batch wrote for it. Stored features describe one
   scored row (an order), not its unit (a customer with many orders), so they are read only for the row the event
-  names by its `entityKey`. An event that names no scored row, or a row batch did not score, is refused in words and
-  nothing is scored. A version trained on Glue keeps today's event path, unchanged.
+  names, by an `entityKey` field or by the data's own key columns (an `invoice`, or a table's key columns). An event
+  that names no scored row, or a row batch did not score, is refused in words and nothing is scored. A version trained on Glue keeps today's event path, unchanged.
 - **Endpoints.** A network that is the live model of a recipe whose score block serves online gets one endpoint,
   `ceap-<stage>-<recipe>`, with one production variant per version (`v<N>`), so every reply names the version
   that answered. A move writes LIVE first; the endpoint follows at once after the move, even when a write after LIVE
@@ -576,7 +576,8 @@ shares) and above 0.2 reads as drifted.
   latency roll it back. The endpoint scales from 1 to the smaller of 4 and the quota left. When the recipe has no live
   network or stops serving online, the endpoint and its configs, models, alarms and scaling target are deleted. The
   15-minute check also finds every config, model or alarm tagged with a recipe that has no live model, and deletes
-  it.
+  it whatever its name. The same check writes back a champion read copy that a failed write after a move left
+  missing or stale, and deletes a copy no live champion holds.
 - **A version mismatch is refused.** When the endpoint, or the serving file, still holds another version than LIVE,
   the event is refused with both versions in words and nothing is scored, stored or sent. The event can be sent
   again.

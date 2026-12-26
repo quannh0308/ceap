@@ -4750,6 +4750,12 @@
    }
   },
   "dataVersion": 0,
+  "entityColumns": [
+   {
+    "column": "id",
+    "type": "string"
+   }
+  ],
   "features": [
    "c_kind",
    "c_level",

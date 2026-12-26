@@ -170,6 +170,8 @@ export function endpointsStatements(config: StageConfig): iam.PolicyStatement[] 
     new iam.PolicyStatement({ sid: 'ReadRecipes', actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan'], resources: [table] }),
     new iam.PolicyStatement({ sid: 'EndpointRecords', actions: ['dynamodb:PutItem'], resources: [table],
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] } } }),
+    new iam.PolicyStatement({ sid: 'RepairReadCopies', actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'], resources: [table],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MODEL#*'] } } }),
     new iam.PolicyStatement({ sid: 'Endpoints', actions: ['sagemaker:CreateModel', 'sagemaker:DeleteModel', 'sagemaker:DescribeModel',
       'sagemaker:CreateEndpointConfig', 'sagemaker:DeleteEndpointConfig', 'sagemaker:DescribeEndpointConfig', 'sagemaker:CreateEndpoint',
       'sagemaker:UpdateEndpoint', 'sagemaker:DeleteEndpoint', 'sagemaker:DescribeEndpoint', 'sagemaker:AddTags', 'sagemaker:ListTags',

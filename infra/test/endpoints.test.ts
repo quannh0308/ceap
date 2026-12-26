@@ -46,6 +46,8 @@ test('it changes only the stage endpoints, passes only family roles to SageMaker
   statement({ Sid: 'ReserveHours', Action: 'lambda:InvokeFunction' });
   statement({ Sid: 'WriteServingCopies', Action: ['s3:PutObject', 's3:AbortMultipartUpload'] });
   statement({ Sid: 'EndpointRecords', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] } } });
+  statement({ Sid: 'RepairReadCopies', Action: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+    Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['MODEL#*'] } } });
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   expect(policies).not.toContain('sagemaker:*');
   expect(policies).not.toContain('"iam:PassRole","Resource":"*"');

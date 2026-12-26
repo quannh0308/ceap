@@ -308,3 +308,26 @@ func TestTheWordsNameEachSourceAndTheEmptyFeatures(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestAnEventMayNameItsRowByTheDataKeyColumns(t *testing.T) {
+	g, spec, _ := readGolden(t)
+	s, rows := storedSpec(t, g, spec, StoredByEntity)
+	var m map[string]any
+	raw := s.Objects.(objectsFake)[Key(spec.RecipeID, spec.ModelVersion)]
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["entityColumns"] = []map[string]string{{"column": "shop", "type": "string"}, {"column": "order_no", "type": "bigint"}}
+	raw, _ = json.Marshal(m)
+	s.Objects.(objectsFake)[Key(spec.RecipeID, spec.ModelVersion)] = raw
+	rows["north|7"] = rows["order-0"]
+	v := Version{RecipeID: spec.RecipeID, Number: spec.ModelVersion}
+	got, err := s.Serve(context.Background(), v, "u", map[string]any{"shop": "north", "order_no": 7.0}, time.Now())
+	if err != nil || math.Abs(got.Score-g.Rows[0].Score) > 1e-9 || !strings.Contains(got.Words, "entity north|7") {
+		t.Fatalf("got %+v %v", got, err)
+	}
+	_, err = s.Serve(context.Background(), v, "u", map[string]any{"shop": "north"}, time.Now())
+	if !errors.Is(err, ErrNotServable) || !strings.Contains(err.Error(), "no entityKey and no value for shop, order_no") {
+		t.Fatalf("a record missing a key column must be refused in words, got %v", err)
+	}
+}

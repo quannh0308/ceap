@@ -147,7 +147,15 @@ def build_spec(
     if kind == "event":
         out["stored"] = names
         out["storedBy"] = STORED_BY_ENTITY
+        order_key = str(((spec.get("plan") or {}).get("orders") or {}).get("key") or "")
+        if order_key:
+            out["entityColumns"] = [{"column": order_key, "type": "string"}]
         return out
+    from ceap_jobs.brain.generic import keys_of
+
+    out["entityColumns"] = [
+        {"column": str(k), "type": column_type(source, str(k))} for k in keys_of(spec)
+    ]
     numbers = {f"r_{safe(c)}": str(c) for c in spec.get("numbers") or []}
     cats = {
         f"c_{safe(c)}": {"column": str(c), "type": column_type(source, str(c))}

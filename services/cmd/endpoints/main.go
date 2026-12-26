@@ -35,13 +35,14 @@ type Request struct {
 
 type syncer interface {
 	Sync(ctx context.Context, recipeID string) (endpoints.Report, error)
-	Clear(ctx context.Context, recipeID string) (endpoints.Report, error)
-	Leftovers(ctx context.Context) ([]string, error)
+	Clear(ctx context.Context, recipeID string, tagged []endpoints.Tagged) (endpoints.Report, error)
+	Leftovers(ctx context.Context) (map[string][]endpoints.Tagged, error)
 	SweepScaling(ctx context.Context) (int, error)
 }
 
 type lister interface {
 	LiveRecipes(ctx context.Context) ([]string, error)
+	RepairReadCopies(ctx context.Context) ([]string, error)
 }
 
 // endpointRecipes lists the recipes that have a CEAP endpoint, by the endpoint's recipe tag.
@@ -59,34 +60,55 @@ func handle(ctx context.Context, s syncer, live lister, tagged endpointRecipes, 
 	return nil, errors.New("the endpoints function needs a recipe id or a check")
 }
 
-// check syncs every recipe with a live model or an endpoint, then clears every other recipe that left CEAP-made
-// configs, models or alarms, then deregisters scaling targets of endpoints that are gone. One failure is logged and
-// joined; the rest still run.
+// check syncs every recipe with a live model or an endpoint, clears every other recipe that left tagged configs,
+// models or alarms, deregisters scaling targets of endpoints that are gone, and repairs champion read copies. Each
+// step runs whatever another one does: a failure is logged, joined, and the rest still run.
 func check(ctx context.Context, s syncer, live lister, tagged endpointRecipes) ([]endpoints.Report, error) {
+	var errs []error
+	failed := func(step string, err error) bool {
+		if err == nil {
+			return false
+		}
+		slog.ErrorContext(ctx, "a step of the endpoints check failed; the rest still run", "step", step, "error", err.Error())
+		errs = append(errs, err)
+		return true
+	}
 	ids, err := live.LiveRecipes(ctx)
-	if err != nil {
-		return nil, err
-	}
+	failed("list live recipes", err)
 	more, err := tagged(ctx)
-	if err != nil {
-		return nil, err
-	}
+	failed("list tagged endpoints", err)
 	ids = append(ids, more...)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	left, err := s.Leftovers(ctx)
-	if err != nil {
-		return nil, err
+	failed("list tagged leftovers", err)
+	reps, syncErrs := syncAll(ctx, ids, s.Sync)
+	errs = append(errs, syncErrs...)
+	for _, id := range sortedRecipes(left) {
+		if slices.Contains(ids, id) {
+			continue
+		}
+		cleared, clearErrs := syncAll(ctx, []string{id}, func(ctx context.Context, id string) (endpoints.Report, error) { return s.Clear(ctx, id, left[id]) })
+		reps, errs = append(reps, cleared...), append(errs, clearErrs...)
 	}
-	reps, errs := syncAll(ctx, ids, s.Sync)
-	cleared, clearErrs := syncAll(ctx, slices.DeleteFunc(left, func(id string) bool { return slices.Contains(ids, id) }), s.Clear)
-	reps, errs = append(reps, cleared...), append(errs, clearErrs...)
-	if n, err := s.SweepScaling(ctx); err != nil {
-		errs = append(errs, err)
-	} else if n > 0 {
+	if n, err := s.SweepScaling(ctx); !failed("sweep scaling targets", err) && n > 0 {
 		slog.InfoContext(ctx, "deregistered scaling targets of deleted endpoints", "targets", n)
 	}
+	repaired, err := live.RepairReadCopies(ctx)
+	failed("repair champion read copies", err)
+	for _, words := range repaired {
+		slog.WarnContext(ctx, "repaired a champion read copy", "words", words)
+	}
 	return reps, errors.Join(errs...)
+}
+
+func sortedRecipes(m map[string][]endpoints.Tagged) []string {
+	ids := make([]string, 0, len(m))
+	for id := range m {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	return ids
 }
 
 // syncAll runs one sync per recipe and keeps the reports of the syncs that did something.

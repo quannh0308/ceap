@@ -2,8 +2,8 @@ package endpoints
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/models/smapi"
@@ -27,23 +27,39 @@ type taggedPage struct {
 
 type resource struct{ name, arn string }
 
-// Leftovers lists the recipes whose tag is on a config, model or alarm CEAP made in this stage. A recipe that no
-// longer needs an endpoint is in no other list, so this is how its leftovers are found and deleted.
-func (s *Syncer) Leftovers(ctx context.Context) ([]string, error) {
+// Tagged is one config, model or alarm whose ceap:recipe tag names a recipe.
+type Tagged struct {
+	Kind string // KindConfig, KindModel or KindAlarm
+	Name string
+}
+
+// Kinds of tagged resources.
+const (
+	KindConfig = "config"
+	KindModel  = "model"
+	KindAlarm  = "alarm"
+)
+
+// Leftovers lists, by recipe, every config, model and alarm in this stage whose ceap:recipe tag names it, whatever its
+// name. A recipe that no longer needs an endpoint is in no other list, so this is how its leftovers are found. A tag
+// that cannot be read is skipped and its error returned with what was found, so one bad read stops nothing else.
+func (s *Syncer) Leftovers(ctx context.Context) (map[string][]Tagged, error) {
 	prefix := "ceap-" + s.Stage + "-"
-	var ids []string
+	out := map[string][]Tagged{}
+	var errs []error
 	for _, l := range []struct {
-		api        API
-		op, tagsOp string
-		in         map[string]any
+		api              API
+		kind, op, tagsOp string
+		in               map[string]any
 	}{
-		{s.SM, "ListEndpointConfigs", "ListTags", map[string]any{"NameContains": prefix, "MaxResults": 100}},
-		{s.SM, "ListModels", "ListTags", map[string]any{"NameContains": prefix, "MaxResults": 100}},
-		{s.Alarms, "DescribeAlarms", "ListTagsForResource", map[string]any{"AlarmNamePrefix": prefix, "MaxRecords": 100}},
+		{s.SM, KindConfig, "ListEndpointConfigs", "ListTags", map[string]any{"NameContains": prefix, "MaxResults": 100}},
+		{s.SM, KindModel, "ListModels", "ListTags", map[string]any{"NameContains": prefix, "MaxResults": 100}},
+		{s.Alarms, KindAlarm, "DescribeAlarms", "ListTagsForResource", map[string]any{"AlarmNamePrefix": prefix, "MaxRecords": 100}},
 	} {
 		found, err := s.listNamed(ctx, l.api, l.op, l.in)
 		if err != nil {
-			return nil, err
+			errs = append(errs, err)
+			continue
 		}
 		for _, n := range found {
 			if !strings.HasPrefix(n.name, prefix) {
@@ -51,15 +67,38 @@ func (s *Syncer) Leftovers(ctx context.Context) ([]string, error) {
 			}
 			id, err := recipeTagOf(ctx, l.api, l.tagsOp, n.arn)
 			if err != nil {
-				return nil, fmt.Errorf("read the tags of %s: %w", n.name, err)
+				errs = append(errs, fmt.Errorf("read the tags of %s: %w", n.name, err))
+				continue
 			}
 			if id != "" {
-				ids = append(ids, id)
+				out[id] = append(out[id], Tagged{Kind: l.kind, Name: n.name})
 			}
 		}
 	}
-	slices.Sort(ids)
-	return slices.Compact(ids), nil
+	return out, errors.Join(errs...)
+}
+
+// deleteTagged deletes each tagged resource by its name; one already gone is fine.
+func (s *Syncer) deleteTagged(ctx context.Context, tagged []Tagged) error {
+	var alarms []string
+	for _, t := range tagged {
+		var err error
+		switch t.Kind {
+		case KindConfig:
+			err = s.SM.Call(ctx, "DeleteEndpointConfig", map[string]string{"EndpointConfigName": t.Name}, nil)
+		case KindModel:
+			err = s.SM.Call(ctx, "DeleteModel", map[string]string{"ModelName": t.Name}, nil)
+		case KindAlarm:
+			alarms = append(alarms, t.Name)
+		}
+		if err != nil && !smapi.NotFound(err) {
+			return fmt.Errorf("delete %s %s: %w", t.Kind, t.Name, err)
+		}
+	}
+	if len(alarms) == 0 {
+		return nil
+	}
+	return s.Alarms.Call(ctx, "DeleteAlarms", map[string]any{"AlarmNames": alarms}, nil)
 }
 
 func (s *Syncer) listNamed(ctx context.Context, api API, op string, in map[string]any) ([]resource, error) {

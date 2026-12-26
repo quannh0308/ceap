@@ -103,7 +103,7 @@ func (s *Server) Serve(ctx context.Context, v Version, unitKey string, record ma
 	b := spec.Build(in)
 	score := e.Predict(b.Row)
 	return Scored{Score: score, Chance: spec.Calibrator.Chance(score), Row: b.Row, From: b.From, Missing: b.Missing, Served: v.Number,
-		Words: fmt.Sprintf("model version %d scored the event from %s", v.Number, describeFrom(b, entityKey(record)))}, nil
+		Words: fmt.Sprintf("model version %d scored the event from %s", v.Number, describeFrom(b, spec.EntityKey(record)))}, nil
 }
 
 func (s *Server) serveEndpoint(ctx context.Context, v Version, spec Spec, record map[string]any) (Scored, error) {
@@ -147,10 +147,10 @@ func (s *Server) storedRow(ctx context.Context, spec Spec, record map[string]any
 		return nil, fmt.Errorf("%w: model version %d keeps %s per unit from its last batch row, so an event cannot get the score batch gave "+
 			"each row; the next batch score of this version keeps them per scored row; nothing was scored", ErrNotServable, spec.ModelVersion, plural(len(spec.Stored), "stored feature"))
 	}
-	key := entityKey(record)
+	key := spec.EntityKey(record)
 	if key == "" {
-		return nil, fmt.Errorf("%w: model version %d reads %s from the batch row the event names, and the event's record has no entityKey; "+
-			"nothing was scored", ErrNotServable, spec.ModelVersion, plural(len(spec.Stored), "feature"))
+		return nil, fmt.Errorf("%w: model version %d reads %s from the batch row the event names, and the event's record names no row: "+
+			"it has no entityKey%s; nothing was scored", ErrNotServable, spec.ModelVersion, plural(len(spec.Stored), "feature"), spec.keyColumnsWords())
 	}
 	row, err := s.Online.Row(ctx, spec.Online, key)
 	if err != nil {
@@ -163,9 +163,35 @@ func (s *Server) storedRow(ctx context.Context, spec Spec, record map[string]any
 	return row, nil
 }
 
-func entityKey(record map[string]any) string {
-	k, _ := record["entityKey"].(string)
-	return k
+// EntityKey is the batch row an event names: its entityKey field, else the values of the data's own key columns, each
+// cast to text as the serve job cast it and joined by EntitySep. "" means the event names no row.
+func (s Spec) EntityKey(record map[string]any) string {
+	if k, _ := record["entityKey"].(string); k != "" {
+		return k
+	}
+	if len(s.EntityColumns) == 0 {
+		return ""
+	}
+	parts := make([]string, len(s.EntityColumns))
+	for i, c := range s.EntityColumns {
+		v, ok := SparkText(record[c.Name], c.Type)
+		if !ok {
+			return ""
+		}
+		parts[i] = v
+	}
+	return strings.Join(parts, EntitySep)
+}
+
+func (s Spec) keyColumnsWords() string {
+	if len(s.EntityColumns) == 0 {
+		return ""
+	}
+	names := make([]string, len(s.EntityColumns))
+	for i, c := range s.EntityColumns {
+		names[i] = c.Name
+	}
+	return " and no value for " + strings.Join(names, ", ")
 }
 
 // historyKey is the event's history key value, as the batch keyed its items; with none, the unit's key.

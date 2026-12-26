@@ -197,16 +197,17 @@ func (s *Syncer) describe(ctx context.Context, name string) (out endpointOf, ok 
 
 // Sync brings one recipe's endpoint in line with LIVE and records what it did.
 func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) {
-	return s.sync(ctx, recipeID, false)
+	return s.sync(ctx, recipeID, nil)
 }
 
-// Clear is Sync for a recipe the check found CEAP-made configs, models or alarms of: with no live model to serve,
-// it deletes them even when no endpoint record says one was made.
-func (s *Syncer) Clear(ctx context.Context, recipeID string) (Report, error) {
-	return s.sync(ctx, recipeID, true)
+// Clear is Sync for a recipe the check found tagged configs, models or alarms of: with no live model to serve, it
+// deletes them, by name whatever their name, even when no endpoint record says one was made.
+func (s *Syncer) Clear(ctx context.Context, recipeID string, tagged []Tagged) (Report, error) {
+	return s.sync(ctx, recipeID, append([]Tagged{}, tagged...))
 }
 
-func (s *Syncer) sync(ctx context.Context, recipeID string, leftovers bool) (Report, error) {
+func (s *Syncer) sync(ctx context.Context, recipeID string, tagged []Tagged) (Report, error) {
+	leftovers := tagged != nil
 	name := Name(s.Stage, recipeID)
 	rep := Report{RecipeID: recipeID, Endpoint: name, Action: ActionNone}
 	w, err := s.want(ctx, recipeID)
@@ -234,7 +235,9 @@ func (s *Syncer) sync(ctx context.Context, recipeID string, leftovers bool) (Rep
 		if leftovers {
 			rep.Action, rep.Words = ActionCleaned, "deleted the configs, models and alarms left of endpoint "+name+": "+w.why
 		}
-		err = s.clean(ctx, name, 0)
+		if err = s.clean(ctx, name, 0); err == nil && leftovers {
+			err = s.deleteTagged(ctx, tagged)
+		}
 	case !w.needed:
 		rep.Action, rep.Words, err = s.remove(ctx, &rec, ep, w.why)
 	case !exists:

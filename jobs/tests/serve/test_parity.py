@@ -191,6 +191,11 @@ def test_an_event_label_serves_every_feature_from_the_stored_row() -> None:
     spec = batch.build_spec(req, {"features": ["r_price", "r_past_orders"]}, "event", {}, None)
     assert spec["stored"] == ["r_price", "r_past_orders"]
     assert spec["storedBy"] == "entity"
+    assert "entityColumns" not in spec
+    planned = batch.build_spec(
+        req, {"features": ["r_price"]}, "event", {"plan": {"orders": {"key": "invoice"}}}, None
+    )
+    assert planned["entityColumns"] == [{"column": "invoice", "type": "string"}]
     assert spec["online"] == "FEATURES#recipe:r@2"
     assert "numbers" not in spec
 

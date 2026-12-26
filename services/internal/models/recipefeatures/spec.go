@@ -19,6 +19,9 @@ const SpecVersion = 1
 // that keeps them any other way, such as per unit from its last row, cannot give the score batch gave each row.
 const StoredByEntity = "entity"
 
+// EntitySep joins the values of several key columns into one entity key, as the serve job's concat_ws does.
+const EntitySep = "|"
+
 // DAY is one day in seconds, as the history windows count it.
 const DAY = 86400.0
 
@@ -45,6 +48,9 @@ type Spec struct {
 	// row the event names by its entityKey, as StoredBy says.
 	Stored   []string `json:"stored,omitempty"`
 	StoredBy string   `json:"storedBy,omitempty"`
+	// EntityColumns are the data's own key columns of a scored row, in order; their values cast to text and joined
+	// by EntitySep are the row's entity key, so an event may name its row by them instead of an entityKey field.
+	EntityColumns []Column `json:"entityColumns,omitempty"`
 	// Embedding names the input a version embeds, when it reads e_ features.
 	Embedding *Embedding `json:"embedding,omitempty"`
 	// Text are the columns a network reads, in order.

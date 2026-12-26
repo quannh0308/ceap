@@ -3,6 +3,7 @@ package endpoints
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -27,6 +28,7 @@ type fakeAWS struct {
 	alarms    map[string]bool
 	scaled    map[string]int
 	tags      map[string]string
+	failTags  string
 	updates   []map[string]any
 	calls     []string
 }
@@ -141,6 +143,9 @@ func (f *fakeAWS) listCall(op string, m map[string]any, out any) (bool, error) {
 		return true, fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName", "AlarmArn")})
 	case "ListTags", "ListTagsForResource":
 		name := strings.TrimPrefix(text(m, "ResourceArn")+text(m, "ResourceARN"), "arn:")
+		if name == f.failTags {
+			return true, errors.New("ThrottlingException: rate exceeded")
+		}
 		var tags []map[string]string
 		if id, ok := f.tags[name]; ok {
 			tags = append(tags, map[string]string{"Key": TagRecipe, "Value": id})
@@ -399,27 +404,42 @@ func TestTheCheckFindsAndClearsWhatARetiredRecipeLeft(t *testing.T) {
 	g.state.recs = map[string]Record{}
 	g.recipes.live.Champion = mr.ModelRef{}
 	g.aws.configs["other-team-config"] = "v1"
+	for _, odd := range []string{"ceap-dev-rev-v1-chk2aa", "ceap-dev-rev-by-hand"} {
+		g.aws.configs[odd], g.aws.models[odd], g.aws.tags[odd] = "v1", true, "rev"
+	}
+	g.aws.alarms["ceap-dev-rev-old-alarm"], g.aws.tags["ceap-dev-rev-old-alarm"] = true, "rev"
 	ctx := context.Background()
-	ids, err := g.s.Leftovers(ctx)
-	if err != nil || len(ids) != 1 || ids[0] != "rev" {
-		t.Fatalf("leftovers %v err %v: the recipe tag of CEAP's own configs, models and alarms", ids, err)
+	found, err := g.s.Leftovers(ctx)
+	if err != nil || len(found) != 1 || len(found["rev"]) < 7 {
+		t.Fatalf("leftovers %v err %v: every resource tagged with the recipe, whatever its name", found, err)
 	}
 	if rep := g.sync(t); rep.Action != ActionNone || len(g.aws.models) == 0 {
 		t.Fatalf("a plain sync of a recipe with no record does nothing: %+v", rep)
 	}
-	rep, err := g.s.Clear(ctx, "rev")
+	rep, err := g.s.Clear(ctx, "rev", found["rev"])
 	if err != nil || rep.Action != ActionCleaned {
 		t.Fatalf("%+v %v", rep, err)
 	}
-	if len(g.aws.configs) != 1 || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 {
+	if len(g.aws.configs) != 1 || g.aws.configs["other-team-config"] == "" || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 {
 		t.Fatalf("left: %v %v %v", g.aws.configs, g.aws.models, g.aws.alarms)
 	}
 	n, err := g.s.SweepScaling(ctx)
 	if err != nil || n != 1 || len(g.aws.scaled) != 0 {
 		t.Fatalf("the gone endpoint's scaling target: removed %d err %v left %v", n, err, g.aws.scaled)
 	}
-	if ids, _ := g.s.Leftovers(ctx); len(ids) != 0 {
-		t.Fatalf("still listed: %v", ids)
+	if found, _ := g.s.Leftovers(ctx); len(found) != 0 {
+		t.Fatalf("still listed: %v", found)
+	}
+}
+
+func TestATagThatCannotBeReadSkipsOnlyThatResource(t *testing.T) {
+	g := newRig(30)
+	g.aws.models["ceap-dev-a-v1-aaaaaa"], g.aws.tags["ceap-dev-a-v1-aaaaaa"] = true, "a"
+	g.aws.models["ceap-dev-b-v1-bbbbbb"], g.aws.tags["ceap-dev-b-v1-bbbbbb"] = true, "b"
+	g.aws.failTags = "ceap-dev-a-v1-aaaaaa"
+	found, err := g.s.Leftovers(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "ceap-dev-a-v1-aaaaaa") || len(found["b"]) != 1 || len(found["a"]) != 0 {
+		t.Fatalf("found %v err %v", found, err)
 	}
 }
 

@@ -1767,9 +1767,10 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   Spark does: `r_` casts to double, `c_` is the code of the value as Spark's cast to string writes it for the
   column's type (0 when unknown or null), `t_hour` and `t_weekday` in UTC, `h_` windows from `t - d days` to one
   second before `t`, `h_days_since_prev` from the newest earlier row, `e_` from Titan Text Embeddings V2 on the
-  masked text, and stored features from the `ROW#` item of the record's `entityKey`. A version with stored features
-  refuses (`ErrNotServable`) an event with no `entityKey`, an entity batch did not score, and a serving file without
-  `storedBy: entity`. `Server.Serve` scores trees with the registry's Go scorer and
+  masked text, and stored features from the `ROW#` item of the row the record names: its `entityKey` field, else the
+  values of the serving file's `entityColumns` (the data's own key columns, each cast to text as Spark does and
+  joined by `|`). A version with stored features refuses (`ErrNotServable`) an event that names no row this way, an
+  entity batch did not score, and a serving file without `storedBy: entity`. `Server.Serve` scores trees with the registry's Go scorer and
   the calibrator, or calls the endpoint. `recipeevents/lane.go` calls it only for `backend = sagemaker`; an event
   with `check: true` (self-checks only, never the API) scores and stores nothing.
 - **Version guard.** The serving file must name the live recipe and version, and a tree file's features must equal
@@ -1787,10 +1788,14 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   tried again after 30 minutes. In service: scaling 1 to the smaller of 4 and the quota left, by invocations per
   instance; older configs, models and alarms deleted. No live model or no online serving: the endpoint, its scaling
   target, configs, models and alarms are deleted and its reservation settled at the hours used. Each check also
-  lists the stage's tagged configs, models and alarms and clears every recipe among them that has no live model,
-  then deregisters scaling targets of endpoints that are gone. The move hook runs even when the move record or the
-  champion read copy fails to write; the API then answers with the stored move and logs the failed write. The
-  record is `RECIPE#<id>` / `ENDPOINT`.
+  lists every stage config, model and alarm with a `ceap:recipe` tag and, for each tagged recipe with no live
+  model, deletes all of them by name, whatever the name; then it deregisters scaling targets of endpoints that are
+  gone. The move hook runs even when the move record or the champion read copy fails to write; the API then answers
+  with the stored move and logs the failed write. The check then repairs the read copies (`RepairReadCopies`, one
+  scan): a live champion whose `MODEL#<ref>` / `CHAMPION` is missing or on another version gets it written, and a
+  copy a recipe wrote (`recipeCopy`) for a ref no live champion holds is deleted. Each step of the check runs
+  whatever another step does; a failure is logged and returned with the rest. The record is `RECIPE#<id>` /
+  `ENDPOINT`.
 
 #### Registry and health (lane R)
 
