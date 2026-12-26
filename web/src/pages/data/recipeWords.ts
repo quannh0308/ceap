@@ -106,10 +106,10 @@ export function sourceWords(source?: string): string {
   return SOURCE_WORDS[source ?? 'default'] ?? 'CEAP default';
 }
 
-export type BlockStateName = 'ready' | 'running' | 'passed' | 'skipped' | 'failed' | 'waiting for accept' | 'waiting for approval' | 'paused' | 'off';
+export type BlockStateName = 'ready' | 'running' | 'passed' | 'skipped' | 'failed' | 'stopped' | 'waiting for accept' | 'waiting for approval' | 'paused' | 'off';
 
 export const STATE_TONES: Record<BlockStateName, Tone> = {
-  ready: 'neutral', running: 'primary', passed: 'success', skipped: 'neutral', failed: 'error', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
+  ready: 'neutral', running: 'primary', passed: 'success', skipped: 'neutral', failed: 'error', stopped: 'warning', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
 };
 
 /** chipOf is the chip a finished block shows, by the one rule CEAP's own page check reads: the block's own verdict,
@@ -162,6 +162,7 @@ function viewMissing(run: RecipeRun, block: BlockName, blocks: BlockName[]): Blo
   if (run.state === 'running') return { state: 'running', run };
   const failedBlock = run.blocks.some((x) => x.state === 'failed');
   if (run.state === 'failed' && !failedBlock) return { state: 'failed', run, reason: errorWords(run.error ?? 'This run failed and recorded no reason.') };
+  if (run.state === 'stopped') return { state: 'stopped', run, reason: errorWords(run.error ?? 'This run was stopped before it finished.') };
   return { state: 'ready' };
 }
 

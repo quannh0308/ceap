@@ -3136,7 +3136,7 @@ export interface components {
         RecipeRun: {
             flow: string;
             runId: string;
-            /** @description running, waiting, expired, resumed, passed or failed */
+            /** @description running, waiting, expired, resumed, passed, failed or stopped */
             state: string;
             recipeVersion: number;
             modelVersion?: number;

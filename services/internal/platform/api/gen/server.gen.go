@@ -8225,7 +8225,7 @@ type RecipeRun struct {
 	RunId         string             `json:"runId"`
 	StartedAt     *time.Time         `json:"startedAt,omitempty"`
 
-	// State running, waiting, expired, resumed, passed or failed
+	// State running, waiting, expired, resumed, passed, failed or stopped
 	State        string     `json:"state"`
 	WaitExpires  *time.Time `json:"waitExpires,omitempty"`
 	WaitingBlock *string    `json:"waitingBlock,omitempty"`

@@ -41,7 +41,9 @@ test('every way a recipe flow ends sends the block runner a release, and the run
   expect(rule.EventPattern.detail.status).toEqual(FLOW_ENDS);
   expect(JSON.stringify(rule.EventPattern.detail.stateMachineArn)).toEqual(expect.stringContaining('ceap-test-recipe-train'));
   for (const flow of RECIPE_FLOWS) expect(JSON.stringify(rule.EventPattern.detail.stateMachineArn)).toContain(`ceap-test-recipe-${flow}`);
-  expect(JSON.parse(rule.Targets[0].InputTransformer.InputTemplate.replace('<detail-name>', '"x"'))).toEqual({ op: 'release', execution: 'x' });
+  const template = rule.Targets[0].InputTransformer.InputTemplate.replace('<detail-name>', '"x"').replace('<detail-executionArn>', '"arn"').replace('<detail-status>', '"ABORTED"');
+  expect(JSON.parse(template)).toEqual({ op: 'release', execution: 'x', executionArn: 'arn', end: 'ABORTED' });
+  expect(rule.Targets[0].InputTransformer.InputPathsMap).toEqual({ 'detail-name': '$.detail.name', 'detail-executionArn': '$.detail.executionArn', 'detail-status': '$.detail.status' });
   expect(JSON.stringify(rule.Targets[0].Arn)).toContain('BlockRun');
   ml.hasResourceProperties('AWS::IAM::Policy', {
     PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Sid: 'ReadFlowExecutions', Action: 'states:DescribeExecution' })]) },
@@ -66,7 +68,8 @@ test('only the arm block role reads the arm secrets, and the block runner is den
 test('block outputs under executions/ expire after 90 days', () => {
   foundation.hasResourceProperties('AWS::S3::Bucket', {
     BucketName: Match.stringLikeRegexp('artifacts'),
-    LifecycleConfiguration: { Rules: Match.arrayWith([Match.objectLike({ Id: 'RecipeRunOutputs', Prefix: 'executions/', ExpirationInDays: RECIPE_RUNS_DAYS, Status: 'Enabled' })]) },
+    LifecycleConfiguration: { Rules: Match.arrayWith([Match.objectLike({ Id: 'RecipeRunOutputs', Prefix: 'executions/', ExpirationInDays: RECIPE_RUNS_DAYS, Status: 'Enabled' }),
+      Match.objectLike({ Id: 'AbortIncompleteUploads', AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }, Status: 'Enabled' })]) },
   });
 });
 

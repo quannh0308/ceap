@@ -7,6 +7,7 @@ import (
 	"context"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"io"
+	"math/rand"
 	"runtime"
 	"strings"
 	"testing"
@@ -29,6 +30,8 @@ type outputArchive struct {
 	sizes    map[string]int64
 	maxPart  int
 	parts    int
+	aborted  int
+	complete int
 }
 
 func (o *outputArchive) GetObject(_ context.Context, in *s3.GetObjectInput, _ ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
@@ -69,10 +72,12 @@ func (o *outputArchive) UploadPart(_ context.Context, in *s3.UploadPartInput, _ 
 }
 
 func (o *outputArchive) CompleteMultipartUpload(context.Context, *s3.CompleteMultipartUploadInput, ...func(*s3.Options)) (*s3.CompleteMultipartUploadOutput, error) {
+	o.complete++
 	return &s3.CompleteMultipartUploadOutput{}, nil
 }
 
 func (o *outputArchive) AbortMultipartUpload(context.Context, *s3.AbortMultipartUploadInput, ...func(*s3.Options)) (*s3.AbortMultipartUploadOutput, error) {
+	o.aborted++
 	return &s3.AbortMultipartUploadOutput{}, nil
 }
 
@@ -203,5 +208,18 @@ func TestAnArchiveLargerThanTheLambdasMemoryIsCopiedInBoundedParts(t *testing.T)
 	}
 	if peak > 256<<20 {
 		t.Fatalf("copying 2.2 GB of scores held %d MB of heap at once; the Lambda has 1,024 MB", peak>>20)
+	}
+}
+
+func TestATruncatedArchiveAbortsItsUploadAndWritesNoScores(t *testing.T) {
+	noise := make([]byte, 40<<20)
+	rand.New(rand.NewSource(1)).Read(noise)
+	whole := tarGz(t, map[string]string{"scores/calibration.parquet": string(noise)})
+	g, req, o := appScoresTask(t, map[string][]byte{appArchiveKey: whole[:30<<20]})
+	if _, err := g.r.Handle(context.Background(), req); err == nil {
+		t.Fatal("a truncated archive must fail the copy")
+	}
+	if o.parts < 1 || o.aborted != 1 || o.complete != 0 {
+		t.Fatalf("the open upload must be aborted, not completed: parts %d, aborted %d, completed %d", o.parts, o.aborted, o.complete)
 	}
 }

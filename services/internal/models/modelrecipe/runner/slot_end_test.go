@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 )
@@ -12,6 +13,11 @@ import (
 type fakeExecutions struct {
 	stopped map[string]bool
 	err     error
+	inputs  map[string]mr.FlowInput
+}
+
+func (f fakeExecutions) Input(_ context.Context, arn string) (mr.FlowInput, error) {
+	return f.inputs[arn], f.err
 }
 
 func (f fakeExecutions) Running(_ context.Context, _, execution string) (bool, error) {
@@ -91,5 +97,73 @@ func endFlow(t *testing.T, g *rig, in mr.FlowInput, end string) {
 	}
 	if _, err := g.r.Handle(ctx, Request{Op: OpRelease, Execution: "exec-1"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAFlowThatEndsWithoutItsFinishReadsStoppedOrFailedInWordsAndFreesItsSageMakerLeases(t *testing.T) {
+	rec := loadFixture(t, "retail-repeat-buyers")
+	for _, c := range []struct{ end, state string }{
+		{"ABORTED", mr.RunStopped}, {"TIMED_OUT", mr.RunStopped}, {"FAILED", mr.RunFailed}, {"SUCCEEDED", mr.RunRunning},
+	} {
+		t.Run(c.end, func(t *testing.T) { endWithoutFinish(t, rec, c.end, c.state) })
+	}
+}
+
+func TestAFinishedRunKeepsWhatItSaidWhenItsEndArrives(t *testing.T) {
+	rec := loadFixture(t, "retail-repeat-buyers")
+	g := newRig(t)
+	ctx := context.Background()
+	g.live(t, rec)
+	in := mr.FlowInput{RecipeID: rec.RecipeID, Flow: mr.FlowTrain, RunID: "r-done", Trigger: mr.TriggerSchedule}
+	if res := g.drive(t, in, in.RunID); res.state != mr.RunPassed {
+		t.Fatalf("%+v", res)
+	}
+	got, _ := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, in.RunID)
+	g.r.Running = fakeExecutions{inputs: map[string]mr.FlowInput{"arn": got.Input}}
+	if _, err := g.r.Handle(ctx, Request{Op: OpRelease, Execution: in.RunID, ExecutionArn: "arn", End: "ABORTED"}); err != nil {
+		t.Fatal(err)
+	}
+	if run, _ := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, in.RunID); run.State != mr.RunPassed {
+		t.Fatalf("a passed run was overwritten: %q", run.State)
+	}
+}
+
+// endWithoutFinish starts a train run that holds a SageMaker lease, ends its flow with the given status the way the
+// end rule reports it, and checks the run's record and the leases left.
+func endWithoutFinish(t *testing.T, rec mr.Recipe, end, state string) {
+	t.Helper()
+	g := newRig(t)
+	ctx := context.Background()
+	g.live(t, rec)
+	in := mr.FlowInput{RecipeID: rec.RecipeID, Flow: mr.FlowTrain, RunID: "r-" + end, Trigger: mr.TriggerManual}
+	start, err := g.r.Handle(ctx, Request{Op: OpStart, Input: in, Execution: in.RunID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	arn := "arn:aws:states:r:1:execution:ceap-dev-recipe-train:" + in.RunID
+	g.r.Running = fakeExecutions{inputs: map[string]mr.FlowInput{arn: start.Input}}
+	lease := mr.SageMakerSlot{Pool: "ml.m5.xlarge:spot", N: 1, Holder: in.RunID + "/app", Until: time.Now().Add(time.Hour)}
+	other := mr.SageMakerSlot{Pool: "ml.m5.xlarge:spot", N: 2, Holder: "r-other/app", Until: time.Now().Add(time.Hour)}
+	for _, l := range []mr.SageMakerSlot{lease, other} {
+		if err := g.store.TakeSageMakerSlot(ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.store.NoteSageMakerPool(ctx, lease.Pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.r.Handle(ctx, Request{Op: OpRelease, Execution: in.RunID, ExecutionArn: arn, End: end}); err != nil {
+		t.Fatal(err)
+	}
+	run, err := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, in.RunID)
+	if err != nil || run.State != state {
+		t.Fatalf("a flow that ended %s reads %q, want %q (%v)", end, run.State, state, err)
+	}
+	if state != mr.RunRunning && (run.Error == "" || run.EndedAt == nil) {
+		t.Fatalf("a %s run needs its reason and end: %+v", state, run)
+	}
+	left, _ := g.store.SageMakerSlots(ctx, lease.Pool)
+	if len(left) != 1 || left[0].Holder != other.Holder {
+		t.Fatalf("the run's lease must go and another run's stay: %+v", left)
 	}
 }

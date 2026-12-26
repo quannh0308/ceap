@@ -47,6 +47,7 @@ export class FoundationStack extends Stack {
     for (const [id, prefix] of [['BlockAppInputs', 'block-in/'], ['BlockAppOutputs', 'block-out/']]) {
       artifacts.addLifecycleRule({ id, prefix, expiration: Duration.days(BLOCK_APP_COPY_DAYS), noncurrentVersionExpiration: Duration.days(1) });
     }
+    artifacts.addLifecycleRule({ id: 'AbortIncompleteUploads', abortIncompleteMultipartUploadAfter: Duration.days(1) });
     this.artifacts = artifacts;
     const pool = this.createUserPool(config);
     this.userPool = pool;

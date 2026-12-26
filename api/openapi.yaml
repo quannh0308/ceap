@@ -5147,7 +5147,7 @@ components:
       properties:
         flow: { type: string }
         runId: { type: string }
-        state: { type: string, description: "running, waiting, expired, resumed, passed or failed" }
+        state: { type: string, description: "running, waiting, expired, resumed, passed, failed or stopped" }
         recipeVersion: { type: integer }
         modelVersion: { type: integer }
         mode: { type: string }

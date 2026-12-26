@@ -25,6 +25,14 @@ test('a failed run with no error still says it failed', () => {
   expect(viewBlock([failedRun()], 'train', 'target', [...blocks]).reason).toMatch(/failed/i);
 });
 
+test('a stopped run shows Stopped, with its reason, on the first block it did not reach', () => {
+  const run = { ...failedRun('This run was stopped before it finished. The blocks after the last one shown did not run.'), state: 'stopped' } as RecipeRun;
+  const target = viewBlock([run], 'train', 'target', [...blocks]);
+  expect(target.state).toBe('stopped');
+  expect(target.reason).toContain('stopped before it finished');
+  expect(viewBlock([run], 'train', 'train', [...blocks]).state).toBe('ready');
+});
+
 test('only a measure where lower is better is labelled a model error', () => {
   expect(modelFact({ recipeId: 'a', title: 'a', purpose: 'classify', championMetric: 'it ranks 57 of 100 pairs the right way round' }).label).toBe('Live model');
   expect(modelFact({ recipeId: 'a', title: 'a', purpose: 'forecast', championMetric: 'WAPE 11.2% on rides, days 1-7' }).label).toBe('Live model error');

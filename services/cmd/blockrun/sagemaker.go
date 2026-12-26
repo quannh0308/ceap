@@ -349,6 +349,12 @@ func takeSageMakerSlot(ctx context.Context, req *runner.TaskInput) (map[string]a
 	}
 	until := time.Now().Add(time.Duration(max(req.Candidate.Minutes, 1))*2*time.Minute + smslot.LeaseSlack)
 	n, err := smslot.Take(ctx, req.Store(), pool, limit, slotHolder(req), until)
+	if errors.Is(err, smslot.ErrFull) && reclaimLeases(ctx, req.Store(), pool) == nil {
+		n, err = smslot.Take(ctx, req.Store(), pool, limit, slotHolder(req), until)
+	}
+	if err == nil {
+		err = req.Store().NoteSageMakerPool(ctx, pool)
+	}
 	switch {
 	case errors.Is(err, smslot.ErrFull):
 		return nil, &runner.SlotsBusy{}
@@ -358,6 +364,34 @@ func takeSageMakerSlot(ctx context.Context, req *runner.TaskInput) (map[string]a
 		return nil, err
 	}
 	return map[string]any{"pool": pool, "slot": n, "limit": limit, "until": until.UTC().Format(time.RFC3339)}, nil
+}
+
+// flowRunning reads recipe flow executions; nil when the stage names no execution prefix.
+var flowRunning runner.Executions
+
+// reclaimLeases ends, at once, each lease of a full pool whose holder run is no longer running under any recipe flow, so a
+// run that was aborted, timed out or failed does not keep its SageMaker slot until its lease runs out.
+func reclaimLeases(ctx context.Context, st *mr.Store, pool string) error {
+	if flowRunning == nil {
+		return errors.New("no execution reader")
+	}
+	slots, err := st.SageMakerSlots(ctx, pool)
+	if err != nil {
+		return err
+	}
+	for _, sl := range slots {
+		run, _, _ := strings.Cut(sl.Holder, "/")
+		live, err := flowRunning.Running(ctx, "", run)
+		if err != nil {
+			return err
+		}
+		if !live {
+			if err := st.ReleaseSageMakerSlot(ctx, pool, sl.N, sl.Holder); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // releaseSageMakerSlot ends the candidate's slot lease; slots another holder took are left alone.

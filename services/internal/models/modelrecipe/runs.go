@@ -32,6 +32,7 @@ const (
 	RunPassed  = "passed"
 	RunFailed  = "failed"
 	RunResumed = "resumed"
+	RunStopped = "stopped"
 
 	FlowSlots     = 4
 	FailsToPause  = 3
@@ -298,6 +299,23 @@ func (s *Store) FinishRun(ctx context.Context, in FlowInput, state, reason strin
 		map[string]string{"#s": "state", "#e": "error"}, map[string]any{":s": state, ":e": reason, ":t": s.Now().UTC()})
 }
 
+// StopRun ends a run whose flow stopped without its own Finish (aborted, timed out, or failed outside a block), only
+// while the record still says running, so a run that finished or parked keeps what it said.
+func (s *Store) StopRun(ctx context.Context, in FlowInput, state, reason string) error {
+	vals, err := attributevalue.MarshalMap(map[string]any{":s": state, ":e": reason, ":t": s.Now().UTC(), ":running": RunRunning})
+	if err != nil {
+		return fmt.Errorf("encode the stop of %s: %w", in.RunID, err)
+	}
+	_, err = s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table), Key: key(RecipePrefix+in.RecipeID, runKey(in.Flow, in.RunID)),
+		UpdateExpression: aws.String("SET #s = :s, #e = :e, endedAt = :t"), ConditionExpression: aws.String("#s = :running"),
+		ExpressionAttributeNames: map[string]string{"#s": "state", "#e": "error"}, ExpressionAttributeValues: vals})
+	var done *types.ConditionalCheckFailedException
+	if errors.As(err, &done) {
+		return nil
+	}
+	return err
+}
+
 func (s *Store) ResumeInput(ctx context.Context, recipeID, flow, runID, newRunID string) (FlowInput, error) {
 	run, err := s.GetRun(ctx, recipeID, flow, runID)
 	if err != nil {
@@ -440,7 +458,7 @@ func (s *Store) HeldSlots(ctx context.Context) ([]HeldSlot, error) {
 // ReclaimSlot frees slot n only while the given holder still has it, so a slot another flow took meanwhile stays taken.
 func (s *Store) ReclaimSlot(ctx context.Context, n int, holder string) error {
 	_, err := s.db.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: key(flowsKey, slotPrefix+strconv.Itoa(n)),
-		ConditionExpression: aws.String("holder = :h"), ExpressionAttributeValues: map[string]types.AttributeValue{":h": &types.AttributeValueMemberS{Value: holder}}})
+		ConditionExpression: aws.String("holder = :me"), ExpressionAttributeValues: map[string]types.AttributeValue{":me": &types.AttributeValueMemberS{Value: holder}}})
 	var other *types.ConditionalCheckFailedException
 	if errors.As(err, &other) {
 		return nil

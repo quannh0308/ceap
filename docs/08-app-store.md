@@ -384,6 +384,8 @@ archive, one archive entry at a time in 16 MiB parts (so no file size is bounded
 scores file may be up to 2 GiB), into the candidate's scores folder, `sagemaker/<family>/<run>/candidates/app/scores/`, where
 the judge step reads every candidate's scores. An app that wrote either file nowhere is a failed candidate whose
 reason names the missing file.
+A copy that fails part way aborts its multipart upload (the block runner may `s3:AbortMultipartUpload` on the scores
+prefix), and the artifacts bucket's `AbortIncompleteUploads` rule removes any upload left open after 1 day.
 A new install role can take minutes to spread through IAM, so a training start refused with "Could not assume role"
 is tried again up to 6 times with jittered waits (about 5 minutes at most); after that the candidate fails and reads
 "SageMaker could not use the app's install role <app> after 7 tries over about 5 minutes ...", and any other

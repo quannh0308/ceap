@@ -98,7 +98,7 @@ export class AppRoles extends Construct {
       conditions: { StringLike: { 's3:prefix': 'sagemaker/*' } } }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadAppOutputs', actions: ['s3:GetObject'],
       resources: [artifacts.arnForObjects(`${APP_RUNS_PREFIX}/*`)] }));
-    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteAppScores', actions: ['s3:PutObject'],
+    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteAppScores', actions: ['s3:PutObject', 's3:AbortMultipartUpload'],
       resources: [artifacts.arnForObjects('sagemaker/*/candidates/*/scores/*')] }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'CopyIntoAppRuns', actions: ['s3:PutObject'],
       resources: [artifacts.arnForObjects(`${APP_RUNS_PREFIX}/*`)] }));

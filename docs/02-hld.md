@@ -1314,6 +1314,16 @@ calls, with no change to the page.
   all four are held, Start reads each holder with
   `states:DescribeExecution` and frees, at once, every slot whose holder
   is no longer RUNNING. A holder it cannot read keeps its slot.
+- **What the end of a flow also does.** The same release frees every
+  SageMaker lease the run's candidates hold (holder `<run>/<candidate>`
+  in each pool listed under `SMSLOTS/POOL#<pool>`). A run whose flow
+  ended without its own Finish reads as such, only while its record
+  still says `running`: ABORTED and TIMED_OUT become state `stopped`
+  ("This run was stopped before it finished. The blocks after the last
+  one shown did not run." or the time-limit sentence), FAILED becomes
+  `failed` with "failed outside its blocks", and a run that passed,
+  failed or parked keeps what it said. The recipe page shows `Stopped`
+  with that reason on the first block the run did not reach.
 - **Glue step sizes and logs.** The export Glue run takes the worker
   type, worker count and timeout the runner computed
   (`$prep.export.size`), and the job's defaults when there is none. The
@@ -1646,6 +1656,9 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   ("ml.g5.xlarge for training job usage is 0; ask for 1"). The pool is `<instance>:<spot|ondemand>`; its slot count is
   the quota. `slot_take` leases the first free `SMSLOTS#<pool>` item until twice the estimate plus 30 minutes and
   answers `SlotsBusy` when all are held, which the Map retries every 60 s for 30 minutes; `slot_release` ends it.
+  When a pool is full, `slot_take` first frees, at once, each lease whose holder run no longer runs under any recipe
+  flow (`states:DescribeExecution`), then tries again; a holder it cannot read keeps its lease. The end of a flow
+  frees the run's leases too (see "What the end of a flow also does").
 - **Roles (`infra/lib/sagemaker-roles.ts`, `services/cmd/smroles/`).** The boundary `ceap-<stage>-sm-boundary` caps
   every SageMaker role at the artifacts `sagemaker/` and `models/` prefixes, the landing bucket and the model cache,
   the job network, logs and image pulls, job metrics and alarm reads (`cloudwatch:DescribeAlarms`, which a

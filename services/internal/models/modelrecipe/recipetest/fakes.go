@@ -125,6 +125,9 @@ func (f *DB) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ ...fu
 	defer f.mu.Unlock()
 	k := ID(in.Key)
 	it := f.Items[k]
+	if !equalHolds(it, in) {
+		return nil, &types.ConditionalCheckFailedException{}
+	}
 	if it == nil {
 		it = Item{"pk": in.Key["pk"], "sk": in.Key["sk"]}
 	}
@@ -239,4 +242,13 @@ func (m *Metrics) Sum(name string) float64 {
 		}
 	}
 	return total
+}
+
+// equalHolds checks a plain "#name = :value" update condition against the stored item; other conditions pass.
+func equalHolds(it Item, in *dynamodb.UpdateItemInput) bool {
+	name, val, ok := strings.Cut(aws.ToString(in.ConditionExpression), " = ")
+	if !ok || !strings.HasPrefix(name, "#") || strings.Contains(val, " ") {
+		return true
+	}
+	return it != nil && Str(it[in.ExpressionAttributeNames[name]]) == Str(in.ExpressionAttributeValues[val])
 }

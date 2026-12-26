@@ -27,6 +27,7 @@ type partPutter interface {
 // streamPut copies r to bucket/key holding at most one part in memory: one PutObject when r ends inside the first
 // part, else a multipart upload that is aborted if any part fails. It returns the bytes written.
 func streamPut(ctx context.Context, api partPutter, bucket, key string, r io.Reader) (int64, error) {
+	r = cutSource{r}
 	buf := make([]byte, streamPartBytes)
 	n, err := io.ReadFull(r, buf)
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
@@ -68,4 +69,19 @@ func uploadParts(ctx context.Context, api partPutter, bucket, key string, id *st
 	_, err := api.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{Bucket: aws.String(bucket), Key: aws.String(key), UploadId: id,
 		MultipartUpload: &s3types.CompletedMultipartUpload{Parts: parts}})
 	return total, err
+}
+
+// errSourceCut is a source that stopped inside its data, as a truncated archive does.
+var errSourceCut = errors.New("the source ended inside its data")
+
+// cutSource keeps a source's own io.ErrUnexpectedEOF apart from the one io.ReadFull returns for a short last part, so
+// a truncated archive fails the copy instead of being written as a whole file.
+type cutSource struct{ r io.Reader }
+
+func (c cutSource) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	if errors.Is(err, io.ErrUnexpectedEOF) {
+		err = errSourceCut
+	}
+	return n, err
 }

@@ -146,9 +146,37 @@ func (r *Runner) resolvable(ctx context.Context, rec mr.Recipe, in mr.FlowInput,
 	return rec.RecipeID != ""
 }
 
-// Executions tells whether a recipe flow's execution is still running.
+// Executions reads recipe flow executions: whether one is still running, and the input an ended one started with.
 type Executions interface {
 	Running(ctx context.Context, flow, execution string) (bool, error)
+	Input(ctx context.Context, executionArn string) (mr.FlowInput, error)
+}
+
+// stopWords are the state and plain reason of a run whose flow ended without its own Finish.
+var stopWords = map[string][2]string{
+	"ABORTED":   {mr.RunStopped, "This run was stopped before it finished. The blocks after the last one shown did not run."},
+	"TIMED_OUT": {mr.RunStopped, "This run passed the time limit of a recipe flow and was stopped. The blocks after the last one shown did not run."},
+	"FAILED":    {mr.RunFailed, "This run's flow failed outside its blocks and recorded no reason. The stage's logs have the details."},
+}
+
+// release runs when a flow's execution ends, however it ends: it frees the flow slot and every SageMaker lease the
+// run's candidates hold, and a run whose flow ended without its own Finish reads as stopped or failed, in words.
+func (r *Runner) release(ctx context.Context, req Request) error {
+	if err := r.Store.ReleaseSlot(ctx, req.Execution); err != nil {
+		return err
+	}
+	if err := r.Store.ReleaseRunSageMakerSlots(ctx, req.Execution); err != nil {
+		return err
+	}
+	words, ended := stopWords[req.End]
+	if !ended || r.Running == nil || req.ExecutionArn == "" {
+		return nil
+	}
+	in, err := r.Running.Input(ctx, req.ExecutionArn)
+	if err != nil {
+		return err
+	}
+	return r.Store.StopRun(ctx, in, words[0], words[1])
 }
 
 // claimSlot takes a flow slot; when all are held, it first frees every slot whose holder execution is no longer

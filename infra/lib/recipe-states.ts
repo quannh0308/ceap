@@ -115,7 +115,8 @@ export class RecipeStates extends Construct {
       eventPattern: { source: ['aws.states'], detailType: ['Step Functions Execution Status Change'],
         detail: { status: FLOW_ENDS, stateMachineArn: RECIPE_FLOWS.map((f) => recipeMachineArn(config, f)) } },
       targets: [new targets.LambdaFunction(this.blockRun, {
-        event: events.RuleTargetInput.fromObject({ op: 'release', execution: events.EventField.fromPath('$.detail.name') }), retryAttempts: 8 })],
+        event: events.RuleTargetInput.fromObject({ op: 'release', execution: events.EventField.fromPath('$.detail.name'),
+          executionArn: events.EventField.fromPath('$.detail.executionArn'), end: events.EventField.fromPath('$.detail.status') }), retryAttempts: 8 })],
     });
   }
 

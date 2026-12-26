@@ -153,10 +153,13 @@ type Request struct {
 	Carry      map[string]string `json:"carry,omitempty"`
 	RetryCount int               `json:"retryCount,omitempty"`
 	Execution  string            `json:"execution,omitempty"`
-	State      string            `json:"state,omitempty"`
-	Error      json.RawMessage   `json:"error,omitempty"`
-	Task       string            `json:"task,omitempty"`
-	Candidate  *CandidateTask    `json:"candidate,omitempty"`
+	// ExecutionArn and End come with a release: the ended execution and the status it ended in.
+	ExecutionArn string          `json:"executionArn,omitempty"`
+	End          string          `json:"end,omitempty"`
+	State        string          `json:"state,omitempty"`
+	Error        json.RawMessage `json:"error,omitempty"`
+	Task         string          `json:"task,omitempty"`
+	Candidate    *CandidateTask  `json:"candidate,omitempty"`
 }
 
 type Gate struct {
@@ -254,7 +257,7 @@ func (r *Runner) handle(ctx context.Context, req Request) (Response, error) {
 	case OpTask:
 		return r.task(ctx, req)
 	case OpRelease:
-		return Response{}, r.Store.ReleaseSlot(ctx, req.Execution)
+		return Response{}, r.release(ctx, req)
 	}
 	return Response{}, &BlockPermanent{Words: fmt.Sprintf("op %q is not a runner op", req.Op)}
 }

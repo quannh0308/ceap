@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -47,4 +48,17 @@ func (e recipeExecutions) Running(ctx context.Context, flow, execution string) (
 		return out.Status == sfntypes.ExecutionStatusRunning, nil
 	}
 	return false, nil
+}
+
+// Input is the flow input an execution started with.
+func (e recipeExecutions) Input(ctx context.Context, executionArn string) (mr.FlowInput, error) {
+	out, err := e.api.DescribeExecution(ctx, &sfn.DescribeExecutionInput{ExecutionArn: aws.String(executionArn)})
+	if err != nil {
+		return mr.FlowInput{}, fmt.Errorf("read the execution %s: %w", executionArn, err)
+	}
+	var in mr.FlowInput
+	if err := json.Unmarshal([]byte(aws.ToString(out.Input)), &in); err != nil {
+		return mr.FlowInput{}, fmt.Errorf("read the input of %s: %w", executionArn, err)
+	}
+	return in, nil
 }

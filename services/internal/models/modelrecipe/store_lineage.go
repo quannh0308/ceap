@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -89,4 +90,54 @@ func (s *Store) ReleaseSageMakerSlot(ctx context.Context, pool string, n int, ho
 		return nil
 	}
 	return err
+}
+
+const poolPrefix = "POOL#"
+
+// NoteSageMakerPool records that a pool has leases, so the end of a run can find its leases without a scan.
+func (s *Store) NoteSageMakerPool(ctx context.Context, pool string) error {
+	_, err := s.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: map[string]types.AttributeValue{"pk": attrS(SlotsKey), "sk": attrS(poolPrefix + pool)}})
+	return err
+}
+
+// SageMakerSlots are the leases of a pool that have not run out.
+func (s *Store) SageMakerSlots(ctx context.Context, pool string) ([]SageMakerSlot, error) {
+	items, err := s.query(ctx, SlotPoolKey(pool), SlotPrefix, true, 0)
+	if err != nil {
+		return nil, err
+	}
+	var all, out []SageMakerSlot
+	if err := attributevalue.UnmarshalListOfMaps(items, &all); err != nil {
+		return nil, fmt.Errorf("decode the slots of %s: %w", pool, err)
+	}
+	now := s.Now()
+	for _, sl := range all {
+		if sl.Until.After(now) {
+			out = append(out, sl)
+		}
+	}
+	return out, nil
+}
+
+// ReleaseRunSageMakerSlots ends every lease a run's candidates hold (holder "<run>/<candidate>") in any noted pool.
+func (s *Store) ReleaseRunSageMakerSlots(ctx context.Context, runID string) error {
+	pools, err := s.query(ctx, SlotsKey, poolPrefix, true, 0)
+	if err != nil {
+		return err
+	}
+	for _, it := range pools {
+		pool := strings.TrimPrefix(str(it["sk"]), poolPrefix)
+		slots, err := s.SageMakerSlots(ctx, pool)
+		if err != nil {
+			return err
+		}
+		for _, sl := range slots {
+			if strings.HasPrefix(sl.Holder, runID+"/") {
+				if err := s.ReleaseSageMakerSlot(ctx, pool, sl.N, sl.Holder); err != nil {
+					return fmt.Errorf("release %s slot %d: %w", pool, sl.N, err)
+				}
+			}
+		}
+	}
+	return nil
 }

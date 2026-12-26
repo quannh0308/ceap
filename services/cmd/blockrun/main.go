@@ -38,7 +38,8 @@ func main() {
 	deps := runner.Deps{Store: st, Objects: objects,
 		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers(), Tasks: Tasks(), Swap: swapServing}
 	if prefix := os.Getenv("CEAP_RECIPE_EXECUTION_PREFIX"); prefix != "" {
-		deps.Running = recipeExecutions{api: sfn.NewFromConfig(cfg), prefix: prefix}
+		flows := recipeExecutions{api: sfn.NewFromConfig(cfg), prefix: prefix}
+		deps.Running, flowRunning = flows, flows
 	}
 	if os.Getenv("CEAP_BLOCKRUN_ROLE") == RoleArm {
 		deps.Secrets = mr.NewArmSecrets(secretsmanager.NewFromConfig(cfg), stage)
