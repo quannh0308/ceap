@@ -160,3 +160,13 @@ func TestAStoredReadOverItsBudgetCountsAsSlowAfterItRepeats(t *testing.T) {
 		t.Fatalf("a repeated slow stored read is listed: %+v", got)
 	}
 }
+
+func TestAListAnotherBuildMadeIsServedWhileThisBuildMakesItsOwn(t *testing.T) {
+	kept := storedModelList{Format: modelListFormat, Code: "old", BuiltFrom: fixedNow}
+	if got := freshness(kept, true, modelChanges{}, fixedNow.Add(time.Minute), "new"); got != listAging {
+		t.Fatalf("another build's list ages: %v", got)
+	}
+	if got := freshness(kept, true, modelChanges{}, fixedNow.Add(time.Minute), "old"); got != listFresh {
+		t.Fatalf("this build's list is fresh: %v", got)
+	}
+}

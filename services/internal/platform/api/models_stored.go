@@ -77,7 +77,9 @@ func (m LambdaMiner) RefreshModelsLater(ctx context.Context) error {
 
 // storedModelList is one reach's built Models list: the shown rows, then the folded ones, and the unit groups.
 type storedModelList struct {
-	Format    int             `json:"format"`
+	Format int `json:"format"`
+	// Code is the build that made the list; a list another build made is served while this build makes its own.
+	Code      string          `json:"code"`
 	BuiltFrom time.Time       `json:"builtFrom"`
 	Items     []gen.ModelRow  `json:"items"`
 	Groups    []gen.UnitGroup `json:"groups"`
@@ -105,14 +107,15 @@ const (
 )
 
 // freshness says whether a stored list may be served: fresh, aging (served, with a fresh build asked for) or missing.
-func freshness(kept storedModelList, found bool, ch modelChanges, now time.Time) listFreshness {
+// A list made by another build ages, so a deploy shows its rows within one build.
+func freshness(kept storedModelList, found bool, ch modelChanges, now time.Time, code string) listFreshness {
 	age := now.Sub(kept.BuiltFrom)
 	switch {
 	case !found || kept.Format != modelListFormat || kept.BuiltFrom.Before(ch.Person) || age > modelListTooOld:
 		return listMissing
 	case kept.BuiltFrom.Before(ch.System) && now.Sub(ch.System) > systemChangeGrace:
 		return listMissing
-	case kept.BuiltFrom.Before(ch.System) || age > modelListStale:
+	case kept.BuiltFrom.Before(ch.System) || age > modelListStale || kept.Code != code:
 		return listAging
 	}
 	return listFresh
@@ -140,7 +143,7 @@ func (s *Server) readModelList(ctx context.Context, reach access.Reach, parts li
 	now := s.deps.Now()
 	ch := s.readModelChanges(ctx)
 	kept, found := s.readStoredList(ctx, key)
-	switch freshness(kept, found, ch, now) {
+	switch freshness(kept, found, ch, now, s.cfg.Version) {
 	case listFresh:
 		return kept, nil
 	case listAging:
@@ -187,7 +190,7 @@ func (s *Server) buildModelList(ctx context.Context, reach access.Reach, parts l
 		t.mark("model views")
 	}
 	t.log(ctx, "the Models list")
-	list := storedModelList{Format: modelListFormat, Items: append(items, foldedItems...)}
+	list := storedModelList{Format: modelListFormat, Code: s.cfg.Version, Items: append(items, foldedItems...)}
 	if parts.groups {
 		if list.Groups, err = s.groupModels(ctx, items); err != nil {
 			return storedModelList{}, err

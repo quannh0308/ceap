@@ -71,8 +71,8 @@ Ordered by which limit a growing customer hits first.
 - **One stored Models list per change (fix round AZ).** The Models list is built
   once and stored zipped per reach (`platform/api/models_stored.go`, item
   `MODEL_LIST/LIST#<reach>`), with its unit groups, so a read is three table reads
-  instead of every family's models and every recipe's live pointer (5.2 to 5.6 s
-  warm before, see the report of round AZ for after). Reaches that keep the same
+  instead of every family's models and every recipe's live pointer (5.2 to 5.9 s
+  warm before, 0.27 to 0.34 s after on dev). Reaches that keep the same
   objects share one list (`access.Reach.ListKey`). Every successful write through
   the API that may change a count (`markWrites`), every event the API function
   handles but an audit stream batch, and the end of every recipe flow (rule
@@ -80,8 +80,8 @@ Ordered by which limit a growing customer hits first.
   build in the background; the build runs again while changes keep arriving. A
   list stored before a person's own change is never served; one stored before a
   system change is served for at most 2 minutes while its build runs, and any list
-  older than 15 minutes asks for a fresh one, older than 2 hours is built on the
-  read. The API times the read itself: a Models list read over 1.5 s three times
+  older than 15 minutes, or made by another build, asks for a fresh one; older
+  than 2 hours is built on the read. The API times the read itself: a Models list read over 1.5 s three times
   in a week is listed on Home as CEAP's own problem.
 
 ## 4. Availability and failure modes
