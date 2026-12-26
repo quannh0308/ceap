@@ -147,7 +147,8 @@ def add_app_columns(ctx: Context, df: Any, app: dict[str, Any]) -> tuple[Any, di
     run = run_app_job(glue_client(), job, args, seconds + QUEUE_SECONDS)
     out = ctx.read_json(out_key)
     if out.get("error"):
-        raise BlockError(f"the app {app['app']} failed: {out['error']}")
+        print(json.dumps({"rawError": str(out["error"])[:4000]}), flush=True)
+        raise BlockError(f"the app {app['app']} raised an error; the job's logs have it")
     if run["JobRunState"] != "SUCCEEDED":
         raise BlockError(
             f"the block app job ended {run['JobRunState']}: {run.get('ErrorMessage', '')}"

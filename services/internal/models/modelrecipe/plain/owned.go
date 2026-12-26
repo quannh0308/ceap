@@ -33,7 +33,7 @@ func Failure(s string) string {
 	}
 	words, ok := Owned(s)
 	switch {
-	case ok:
+	case ok && !Denied(words):
 		words = blankName.ReplaceAllString(Scrub(words), "a $1 with no name")
 		return Text(strings.ToUpper(words[:1]) + words[1:])
 	case Denied(s) && knownKind(s) == "":
@@ -78,14 +78,36 @@ func Owned(s string) (string, bool) {
 	return words, marked || ownedLines.MatchString(words)
 }
 
+// CauseWords is CEAP's plain cause, by kind, of an error whose text CEAP did not write: an access denial, a throttle,
+// something not found, a quota, or an unexpected error. The text itself is never in it.
+func CauseWords(s string) string {
+	if Denied(s) {
+		return "access was denied; the stage owner can check the job's access"
+	}
+	return sdkWords(s)
+}
+
+// markOf is the marks a line opens with, as written.
+func markOf(s string) string {
+	rest := strings.TrimSpace(s)
+	for again := true; again; {
+		again = false
+		for _, m := range ownedMarks {
+			if r, ok := strings.CutPrefix(rest, m); ok {
+				rest, again = strings.TrimSpace(r), true
+			}
+		}
+	}
+	return strings.TrimSpace(s)[:len(strings.TrimSpace(s))-len(rest)]
+}
+
 // Worded is what the runner keeps of a failure: CEAP's own words, or the access sentence for the data named, or an
 // unexpected error of the step. raw says the text was not CEAP's, so the caller logs it.
 func Worded(s, step, data string) (words string, raw bool) {
 	w, ok := Owned(s)
 	switch {
-	case ok:
-		s = strings.TrimSpace(s)
-		return s[:len(s)-len(w)] + Scrub(w), false
+	case ok && !Denied(w):
+		return markOf(s) + Scrub(w), false
 	case knownKind(s) != "":
 		return "permanent: " + knownKind(s) + ".", true
 	case Denied(s):

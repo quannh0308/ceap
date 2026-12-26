@@ -65,7 +65,7 @@ func (l *awsLake) run(ctx context.Context, catalog, sqlText string) ([][]string,
 // queryError keeps a query Athena ran and refused as permanent; a failed call or a timeout is tried again.
 func queryError(err error) error {
 	if strings.Contains(err.Error(), " FAILED: ") {
-		return &runner.BlockPermanent{Words: err.Error()}
+		return runner.Stopped("the Athena query failed", err)
 	}
 	return transient(err)
 }
@@ -82,7 +82,7 @@ func (l *awsLake) PutJSON(ctx context.Context, key string, v any) error {
 func (l *awsLake) GetJSON(ctx context.Context, key string, v any) error {
 	out, err := l.objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(l.bucket), Key: aws.String(key)})
 	if err != nil {
-		return &runner.BlockPermanent{Words: fmt.Sprintf("read %s: %v", key, err)}
+		return runner.Stopped("a file the step reads cannot be read", fmt.Errorf("read %s: %w", key, err))
 	}
 	defer out.Body.Close()
 	body, err := io.ReadAll(out.Body)

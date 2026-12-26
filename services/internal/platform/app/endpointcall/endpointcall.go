@@ -62,6 +62,15 @@ func callWords(err error) string {
 
 func refuse(format string, a ...any) error { return &Refusal{Words: fmt.Sprintf(format, a...)} }
 
+// Words is a refusal's own words, CEAP's sentence, or "" for any other error.
+func Words(err error) string {
+	var r *Refusal
+	if errors.As(err, &r) {
+		return r.Words
+	}
+	return ""
+}
+
 // IsRefusal says whether err is a contract failure rather than a failure to reach AWS at all.
 func IsRefusal(err error) bool {
 	var r *Refusal
@@ -93,25 +102,25 @@ func IsCEAPEndpoint(name string) bool {
 func CheckReply(raw []byte, sent []string) ([]map[string]any, error) {
 	var r reply
 	if err := json.Unmarshal(raw, &r); err != nil {
-		return nil, fmt.Errorf("the reply is not JSON with a scores list: %w", err)
+		return nil, refuse("the reply is not JSON with a scores list")
 	}
 	if r.Scores == nil {
-		return nil, fmt.Errorf("the reply has no scores list; it must be a JSON object whose scores list gives each row's %s key and its score", HashedKey)
+		return nil, refuse("the reply has no scores list; it must be a JSON object whose scores list gives each row's %s key and its score", HashedKey)
 	}
 	if len(r.Scores) != len(sent) {
-		return nil, fmt.Errorf("the reply scored %d of %d rows sent", len(r.Scores), len(sent))
+		return nil, refuse("the reply scored %d of %d rows sent", len(r.Scores), len(sent))
 	}
 	out := make([]map[string]any, 0, len(r.Scores))
 	seen := map[string]bool{}
 	for i, s := range r.Scores {
 		key, _ := s[HashedKey].(string)
 		if !slices.Contains(sent, key) || seen[key] {
-			return nil, fmt.Errorf("reply row %d names a %s that was not sent once", i+1, HashedKey)
+			return nil, refuse("reply row %d names a %s that was not sent once", i+1, HashedKey)
 		}
 		seen[key] = true
 		v, ok := s["score"].(float64)
 		if !ok || math.IsNaN(v) || math.IsInf(v, 0) {
-			return nil, fmt.Errorf("reply row %d has no score that is a number", i+1)
+			return nil, refuse("reply row %d has no score that is a number", i+1)
 		}
 		out = append(out, map[string]any{"unitKey": key, "score": v})
 	}
@@ -143,7 +152,7 @@ func Call(ctx context.Context, api API, endpoint string, rows []Row) ([]map[stri
 	}
 	got, err := CheckReply(resp.Body, sent)
 	if err != nil {
-		return nil, refuse("the endpoint %s replied in the wrong shape: %v", endpoint, err)
+		return nil, refuse("the endpoint %s replied in the wrong shape: %s", endpoint, Words(err))
 	}
 	return got, nil
 }

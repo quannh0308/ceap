@@ -59,7 +59,7 @@ func (s *Server) endpointProblems(ctx context.Context, r mr.Recipe) ([]mr.Proble
 		}
 		err = endpointcall.Probe(ctx, api, ba.SageMaker.Endpoint, []string{r.Purpose}, nil)
 		if endpointcall.IsRefusal(err) {
-			problems = append(problems, mr.Problem{Field: field, Reason: fmt.Sprintf("the app %s failed its contract call: %v", b.App.App, err)})
+			problems = append(problems, mr.Problem{Field: field, Reason: fmt.Sprintf("the app %s failed its contract call: %s", b.App.App, endpointcall.Words(err))})
 		} else if err != nil {
 			return nil, err
 		}

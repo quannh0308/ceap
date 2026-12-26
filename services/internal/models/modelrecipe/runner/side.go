@@ -56,7 +56,7 @@ func (r *Runner) resolveStore(ctx context.Context, b *BlockInput, s mr.SideInput
 	}
 	pairs, err := r.Store.GetPairs(ctx, b.Flow.RecipeID, b.Flow.RecipeVersion)
 	if err != nil {
-		return nil, &BlockPermanent{Words: fmt.Sprintf("the pairs of version %d are not stored: %v", b.Flow.RecipeVersion, err)}
+		return nil, Stopped(fmt.Sprintf("the pairs of version %d are not stored", b.Flow.RecipeVersion), err)
 	}
 	return pairs, nil
 }
@@ -95,7 +95,7 @@ func (r *Runner) resolveRecipe(b *BlockInput, s mr.SideInput) (any, error) {
 	}
 	f, err := mr.Settings[mr.FilterSettings](b.Recipe.Block(mr.BlockFilter))
 	if err != nil {
-		return nil, &BlockPermanent{Words: err.Error()}
+		return nil, &BlockPermanent{Words: "the filter block's settings cannot be read", Cause: err.Error()}
 	}
 	return map[string]any{"exclude": f.Exclude, "cooldownDays": f.CooldownDays}, nil
 }

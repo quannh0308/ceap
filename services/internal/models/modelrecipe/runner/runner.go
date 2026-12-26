@@ -211,7 +211,39 @@ func (e *BlockPermanent) RawText() string {
 // worded message that wraps an AWS call's error never carries its SDK text, keys or ids.
 func (e *BlockPermanent) Error() string { return "permanent: " + plain.Scrub(e.Words) }
 
-type RunRefused struct{ Words string }
+// ownErrors are CEAP's own errors, whose text is CEAP's words and may reach the owner.
+var ownErrors = []error{mr.ErrOutputSchema, mr.ErrChain, mr.ErrNotFound, mr.ErrExists, mr.ErrMoved, mr.ErrBadMove, mr.ErrFollowUp,
+	mr.ErrNotLive, mr.ErrPointer, mr.ErrExpired, mr.ErrNoSlot, mr.ErrNotParked, mr.ErrArchiveUnreadable, mr.ErrLabelShape, mr.ErrSlotTaken, mr.ErrNoTwin}
+
+// Stopped is a permanent failure of CEAP's sentence and the error under it. The owner reads the sentence and CEAP's
+// cause by kind; the error's own text is only the Cause, which goes to the step's log.
+func Stopped(words string, err error) *BlockPermanent {
+	said := CauseWords(err)
+	if words != "" {
+		said = words + ": " + said
+	}
+	return &BlockPermanent{Words: said, Cause: err.Error()}
+}
+
+// CauseWords is the owner's words for an error: a CEAP failure's own words, a CEAP error's text, or CEAP's plain
+// cause by kind; never the text of an error CEAP did not write.
+func CauseWords(err error) string {
+	var p *BlockPermanent
+	if errors.As(err, &p) {
+		return p.Words
+	}
+	for _, e := range ownErrors {
+		if errors.Is(err, e) {
+			return e.Error()
+		}
+	}
+	return plain.CauseWords(err.Error())
+}
+
+type RunRefused struct {
+	Words string
+	Cause string
+}
 
 func (e *RunRefused) Error() string { return e.Words }
 
@@ -228,6 +260,12 @@ func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
 // logRaw writes, once per failed op, the full raw text of a block error whose owner words were scrubbed or chosen by
 // CEAP, with the run and block, so "the stage's logs have the details" is always true.
 func logRaw(ctx context.Context, req Request, err error) {
+	var rr *RunRefused
+	if errors.As(err, &rr) && rr.Cause != "" {
+		slog.ErrorContext(ctx, "recipe run refused; the owner reads it in words", "recipe", req.Input.RecipeID, "run", req.Input.RunID,
+			"flow", req.Input.Flow, "op", req.Op, "error", rr.Cause)
+		return
+	}
 	var p *BlockPermanent
 	if !errors.As(err, &p) {
 		return

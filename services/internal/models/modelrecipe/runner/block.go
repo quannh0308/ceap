@@ -168,7 +168,7 @@ func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Out
 		return Response{}, err
 	}
 	if err := mr.ValidateOutput(req.Block, raw); err != nil {
-		return Response{}, r.fail(ctx, req, bi, started, &BlockPermanent{Words: err.Error()}, by)
+		return Response{}, r.fail(ctx, req, bi, started, Stopped("", err), by)
 	}
 	resp, err := r.settle(ctx, req, env, raw, out.RejectedBy, by)
 	resp.Waiting = word
@@ -178,7 +178,7 @@ func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Out
 func (r *Runner) blockInput(ctx context.Context, req Request) (*BlockInput, error) {
 	rec, err := r.recipe(ctx, req.Input)
 	if err != nil {
-		return nil, &BlockPermanent{Words: err.Error()}
+		return nil, Stopped("the recipe cannot be read", err)
 	}
 	bi := &BlockInput{Flow: req.Input, Recipe: rec, Block: req.Block, Version: rec.Blocks[req.Block], Carry: copyCarry(req.Carry), RetryCount: req.RetryCount, runner: r, ctx: ctx}
 	if bi.Version.Source == "" {
@@ -200,7 +200,7 @@ func (r *Runner) blockInput(ctx context.Context, req Request) (*BlockInput, erro
 	}
 	var main Envelope
 	if err := json.Unmarshal(raw, &main); err != nil {
-		return bi, &BlockPermanent{Words: "the main input is not JSON: " + err.Error()}
+		return bi, &BlockPermanent{Words: "the main input is not JSON", Cause: err.Error()}
 	}
 	bi.Main = &main
 	return bi, nil
@@ -265,14 +265,14 @@ func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
 	k := OutputKey(req.Input.RunID, req.Block)
 	raw, err := r.readObject(ctx, k)
 	if err != nil {
-		return Response{}, &BlockPermanent{Words: "the block job wrote no output: " + err.Error()}
+		return Response{}, Stopped("the block job wrote no output", err)
 	}
 	if err := mr.ValidateOutput(req.Block, raw); err != nil {
-		return Response{}, &BlockPermanent{Words: err.Error()}
+		return Response{}, Stopped("", err)
 	}
 	var env Envelope
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return Response{}, &BlockPermanent{Words: err.Error()}
+		return Response{}, &BlockPermanent{Words: "the block job's output is not JSON", Cause: err.Error()}
 	}
 	h, _ := r.handler(req.Block)
 	return r.settle(ctx, req, env, raw, nil, ranBy(h, rec))

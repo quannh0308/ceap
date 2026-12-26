@@ -17,7 +17,7 @@ func (r *Runner) start(ctx context.Context, req Request) (Response, error) {
 	}
 	rec, err := r.recipe(ctx, in)
 	if err != nil {
-		return Response{}, &RunRefused{Words: fmt.Sprintf("recipe version %d cannot be read: %v", in.RecipeVersion, err)}
+		return Response{}, &RunRefused{Words: fmt.Sprintf("recipe version %d cannot be read: %s", in.RecipeVersion, CauseWords(err)), Cause: err.Error()}
 	}
 	live, err := r.Store.GetLive(ctx, in.RecipeID)
 	if err != nil && !errors.Is(err, mr.ErrNotFound) {

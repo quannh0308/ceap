@@ -144,7 +144,7 @@ func stubAccept(ctx context.Context, b *BlockInput) (Output, error) {
 	rec, err := b.runner.Store.Move(ctx, mr.MoveRequest{RecipeID: b.Flow.RecipeID, Kind: mr.MoveAccept,
 		To: mr.Pointer{RecipeVersion: b.Flow.RecipeVersion, ModelVersion: b.Flow.ModelVersion}, By: a.By, Reason: "accepted on the recipe page"})
 	if err != nil {
-		return Output{}, &BlockPermanent{Words: err.Error()}
+		return Output{}, Stopped("the accept did not move the live version", err)
 	}
 	return Output{Data: map[string]any{"decision": "accepted", "by": a.By, "move": rec.BackupKey}, Sentence: "Accepted by " + a.By + "."}, nil
 }

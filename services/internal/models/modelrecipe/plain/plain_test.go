@@ -254,7 +254,7 @@ func TestAMarkedMessageNeverCarriesSDKText(t *testing.T) {
 		"permanent: trial: HTTPClientError: An HTTP Client raised an unhandled exception: stopped at twice its estimate (122 s)":                                  "trial: an error CEAP did not expect",
 		"permanent: the lake query failed: InvalidRequestException: line 1:8: Column 'x' cannot be resolved":                                                      "the lake query failed: an error CEAP did not expect",
 		"BlockError: own-fit on sagemaker: Rate exceeded (Service: AmazonSageMaker; Status Code: 400; Error Code: ThrottlingException; Request ID: 9f)":           "own-fit on sagemaker: AWS asked CEAP to slow down",
-		"permanent: side input pairs: operation error DynamoDB: GetItem, AccessDeniedException: User: arn:aws:sts::592791080864:assumed-role/r is not authorized": "side input pairs: access was denied",
+		"permanent: side input pairs: operation error DynamoDB: GetItem, AccessDeniedException: User: arn:aws:sts::592791080864:assumed-role/r is not authorized": "access to it was denied",
 		"refused: recipe version 1 cannot be read: RECIPE#x/VERSION#000001: not found":                                                                            "recipe version 1 cannot be read",
 	} {
 		got := plain.Failure(marked)

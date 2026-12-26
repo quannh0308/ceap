@@ -165,6 +165,18 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
+UNEXPECTED = "the block job stopped on an error CEAP did not expect; the job's logs have it"
+
+
+def owner_words(e: BaseException) -> str:
+    """CEAP's words for a failed block: a BlockError's own words, else CEAP's unexpected-error
+    sentence. The raw text of any other error goes to the job's log, once, never into the words."""
+    if isinstance(e, BlockError):
+        return f"BlockError: {e}"[:2000]
+    print(json.dumps({"rawError": f"{type(e).__name__}: {e}"[:4000]}), flush=True)
+    return f"BlockError: {UNEXPECTED}"
+
+
 def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
     handler = found.get(ctx.block)
     try:
@@ -172,7 +184,7 @@ def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
             raise BlockError(f"no recipe job code runs the {ctx.block} block")
         result = handler(ctx)
     except Exception as e:
-        out = build_envelope(ctx, "failed", None, f"{type(e).__name__}: {e}"[:2000])
+        out = build_envelope(ctx, "failed", None, owner_words(e))
         ctx.put(ctx.args.output_key, json.dumps(out, default=float).encode())
         raise
     out = build_envelope(ctx, "passed", result, None)

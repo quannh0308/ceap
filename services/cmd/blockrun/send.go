@@ -175,7 +175,7 @@ func invokeExecutor(ctx context.Context, lam *awslambda.Client, name string, pay
 		return &runner.BlockTransient{Words: "call the executor: " + err.Error()}
 	}
 	if out.FunctionError != nil {
-		return &runner.BlockPermanent{Words: fmt.Sprintf("the executor failed: %s: %s", aws.ToString(out.FunctionError), string(out.Payload))}
+		return &runner.BlockPermanent{Words: "the executor failed", Cause: fmt.Sprintf("%s: %s", aws.ToString(out.FunctionError), string(out.Payload))}
 	}
 	return nil
 }
