@@ -1982,16 +1982,30 @@ Lane Q fills this.
   `TestEveryScrubbedBlockErrorIsLoggedRawFirst`, `TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock` and
   `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
   rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
-- **A dump is never an owner line.** `plain.Dump` treats a line as data, not a sentence, when it opens on `{`, `[`,
-  `map[`, `&{` or a struct print, or holds four or more JSON keys. `plain.Scrub` (and so `plain.Text`, `plain.Failure`
-  and every reply's owner fields) words a dump by the kind of error it holds, so a Glue JobRun dump never reaches the
-  owner; CEAP's words before a dump inside a line stay ("the job failed: an error CEAP did not expect"). The finish
-  step's raw log line holds the whole Step Functions cause (`cause`). A failed finder run (`recipes_finder_runs.go`), whose reason is the Step Functions cause the understanding
-  machine stored, goes through `plain.Failure`, the one failure rule, like every other run failure.
-  `TestADumpIsNeverAnOwnerLine` and `TestAFailedFinderRunReadsInWordsNeverItsRawCause` cover them.
+- **Owner words are an allowlist.** `plain.Scrub` (and so `plain.Text`, `plain.Failure` and every reply's owner
+  fields) keeps only words CEAP wrote. It first strips CEAP's marks (`permanent: `, `BlockError: `, `refused: `), then
+  every non-word character at the start, then turns store keys, decoder text and stored file names into CEAP's words.
+  It then reads the line as sentences (`; `) of clauses (`: `), split only where no bracket, brace or parenthesis is
+  open (`allowOwn`). In each sentence it keeps the clauses up to the first one CEAP did not write. That clause and the
+  rest of the sentence, whatever their shape, become CEAP's plain cause by kind (`sdkWords`: "AWS asked CEAP to slow
+  down", "access was denied", "something it needs was not found", SageMaker's install role, a quota, or "an error
+  CEAP did not expect; the stage's logs have it"). A later sentence that opens on such text is dropped. A clause is
+  CEAP's own words when it holds none of `{ } [ ] & # $ \ | ~ ^` (data, map, struct, pointer and shell forms), no SDK
+  or runtime error text (an exception or error class, the SDKs' service and status fields, botocore's "An error
+  occurred (", a traceback, py4j, `[Errno n]`), no JSON key, and no runtime form (a hex address, a Go type print, `exit
+  status n`, Glue's "Command failed with exit code", a signal, a panic). CEAP's `{{placeholder}}` names and quoted
+  values are its own. Last, ARNs, S3 URLs, request and host ids, account ids and absolute paths are replaced. So
+  "permanent: the job failed: &{Code:500 Msg:boom}" reads "the job failed: an error CEAP did not expect; the stage's
+  logs have it", and `permanent: {"Error":"x"}` reads as that cause alone. A `permanent: `-marked sentence with no
+  wrapped error reads as written. `TestOnlyCEAPsOwnWordsReachTheOwner` feeds a short JSON object, a Go map, a struct
+  print, a pointer print, a list and a marked dump, alone, marked and after CEAP's words, through `Failure`, `Scrub`
+  and `Text`. `TestAMarkedCEAPSentenceWithNoWrappedErrorReachesTheOwnerUnchanged` holds the mark. The endpoint check
+  states the reply shape in words, not as a JSON sample. A failed finder run (`recipes_finder_runs.go`), whose reason
+  is the Step Functions cause the understanding machine stored, goes through `plain.Failure` like every other run
+  failure. The finish step's raw log line holds the whole Step Functions cause (`cause`).
 - **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
   "recipe x version 99", a block key "version n of the b block of recipe x", any other key "a stored record"), drops
-  any non-word character left at the start (not only punctuation), and never leaves an owner line empty ("the step could not finish; the stage's logs
+  any non-word character left at the start (a line that opens on a quoted value with its closing quote keeps it), and never leaves an owner line empty ("the step could not finish; the stage's logs
   have the details"). An empty field stays empty. `TestNoOwnerMessageIsLeftWithoutASubject` fails on any owner
   message that is empty or opens on punctuation after the scrub; `TestADumpIsNeverAnOwnerLine` fails when the
   empty-message fallback is removed (`Scrub("RequestId: 1A2B3C")` would read ""), and

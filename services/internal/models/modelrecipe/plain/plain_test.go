@@ -344,9 +344,9 @@ func TestADumpIsNeverAnOwnerLine(t *testing.T) {
 	if got := plain.Scrub("RequestId: 1A2B3C"); got != "the step could not finish; the stage's logs have the details" {
 		t.Errorf("an all-raw line did not read the fallback: %q", got)
 	}
-	want := `The endpoint x replied in the wrong shape: the reply has no scores list; it must be {"scores": [{"__h": ..., "score": ...}]}`
+	want := `The endpoint x replied in the wrong shape: the reply has no scores list`
 	if got := plain.Failure(`permanent: the endpoint x replied in the wrong shape: the reply has no scores list; it must be {"scores": [{"__h": ..., "score": ...}]}`); got != want {
-		t.Errorf("CEAP's sentence with a shape in it lost its words: %q", got)
+		t.Errorf("a stored sentence with a shape dump kept the dump or lost CEAP's words before it: %q", got)
 	}
 }
 
@@ -362,5 +362,66 @@ func TestADumpInsideCEAPsWordsKeepsTheWords(t *testing.T) {
 	glue := `{"AllocatedCapacity":2,"Arguments":{"--run id":"x"},"ErrorMessage":"Command failed with exit code 1","JobRunState":"FAILED"}`
 	if got := plain.Failure("permanent: the job failed: " + glue); got != "The job failed: an error CEAP did not expect; the stage's logs have it" {
 		t.Errorf("read %q", got)
+	}
+}
+
+// TestOnlyCEAPsOwnWordsReachTheOwner fails when a short JSON object, a Go map, a struct print, a pointer print, a list
+// or a marked dump comes back in the owner's words, alone or after CEAP's words, on Failure, Scrub and Text; CEAP's
+// words before the wrapped text stay, and a quoted value or a {{placeholder}} of CEAP's own is kept.
+func TestOnlyCEAPsOwnWordsReachTheOwner(t *testing.T) {
+	data := []string{`{"Error":"x"}`, `{"Error":"Glue.JobRunFailed","Cause":"boom"}`, "map[Code:500 Msg:boom]", "&{Code:500 Msg:boom}",
+		"{Code:500 Msg:boom}", "[1 2 3]", "(*errors.errorString)(0xc000010250)", "ValidationError: x", "exit status 2"}
+	for _, d := range data {
+		for _, in := range []string{d, "permanent: " + d, "BlockError: " + d, "permanent: the job failed: " + d, "the job failed: " + d + "; retry later"} {
+			checkOwnWords(t, in)
+		}
+	}
+	for in, want := range map[string]string{
+		`"nosuchflow" is not one of the values this field takes`: `"nosuchflow" is not one of the values this field takes`,
+		"must read the dataset through {{dataset}}":              "must read the dataset through {{dataset}}",
+	} {
+		if got := plain.Scrub(in); got != want {
+			t.Errorf("CEAP's own words changed: %q -> %q", in, got)
+		}
+	}
+}
+
+var leak = regexp.MustCompile(`[{}\[\]&]|Error"|Msg:|Code:500|0xc0|ValidationError|exit status`)
+
+func checkOwnWords(t *testing.T, in string) {
+	t.Helper()
+	for name, got := range map[string]string{"Failure": plain.Failure(in), "Scrub": plain.Scrub(in), "Text": plain.Text(in)} {
+		if leak.MatchString(got) || got == "" {
+			t.Errorf("%s(%q) = %q", name, in, got)
+		}
+		if strings.Contains(in, "the job failed: ") && name != "Failure" && !strings.Contains(got, "the job failed") {
+			t.Errorf("%s(%q) lost CEAP's words: %q", name, in, got)
+		}
+	}
+}
+
+// TestAMarkedCEAPSentenceWithNoWrappedErrorReachesTheOwnerUnchanged: the `permanent: ` mark stays the mark CEAP's
+// worded errors carry, and a marked sentence with nothing wrapped reads as written (Failure starts it with a capital).
+func TestAMarkedCEAPSentenceWithNoWrappedErrorReachesTheOwnerUnchanged(t *testing.T) {
+	for _, words := range []string{"the run was stopped before it finished", "the run timed out after 6 hours, so it stopped", "the recipe flow failed; open the run to see which step stopped"} {
+		if got := plain.Scrub("permanent: " + words); got != words {
+			t.Errorf("Scrub changed %q to %q", words, got)
+		}
+		if got := plain.Failure("permanent: " + words); got != strings.ToUpper(words[:1])+words[1:] {
+			t.Errorf("Failure changed %q to %q", words, got)
+		}
+		if _, ok := plain.Owned("permanent: " + words); !ok {
+			t.Errorf("the permanent: mark no longer marks CEAP's words: %q", words)
+		}
+	}
+}
+
+func TestTheJudgeJobsOwnExitCodeWordsStay(t *testing.T) {
+	in := "app on sagemaker: its training job stopped with exit code 1; the job's own log on this stage has its reason"
+	if got := plain.Scrub(in); got != in {
+		t.Errorf("read %q", got)
+	}
+	if got := plain.Scrub("permanent: Command failed with exit code 10"); strings.Contains(got, "exit code") {
+		t.Errorf("Glue's raw exit text stayed: %q", got)
 	}
 }

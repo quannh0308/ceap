@@ -96,7 +96,7 @@ func CheckReply(raw []byte, sent []string) ([]map[string]any, error) {
 		return nil, fmt.Errorf("the reply is not JSON with a scores list: %w", err)
 	}
 	if r.Scores == nil {
-		return nil, fmt.Errorf("the reply has no scores list; it must be {\"scores\": [{\"%s\": ..., \"score\": ...}]}", HashedKey)
+		return nil, fmt.Errorf("the reply has no scores list; it must be a JSON object whose scores list gives each row's %s key and its score", HashedKey)
 	}
 	if len(r.Scores) != len(sent) {
 		return nil, fmt.Errorf("the reply scored %d of %d rows sent", len(r.Scores), len(sent))

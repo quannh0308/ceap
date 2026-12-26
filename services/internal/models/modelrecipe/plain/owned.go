@@ -112,6 +112,9 @@ func UnexpectedWords(step string) string {
 	return "A step stopped on an error CEAP did not expect" + while + ", so the run failed. This is CEAP's problem, not a mistake in the recipe; the error text is kept in the run's logs for the stage owner."
 }
 
+// scrubs are the forms only a log should hold. The first six (an SDK dump, ARNs, S3 URLs, request and host ids,
+// account ids, absolute paths) run after allowOwn, which reads the kind of a wrapped error from its whole text; the
+// rest (store keys, decoder text, stored file names) turn into words CEAP owns and run before it.
 var scrubs = []struct {
 	re   *regexp.Regexp
 	with string
@@ -141,8 +144,6 @@ var (
 // SDKs' service, status and error-code fields, a botocore "An error occurred (...)", a traceback or py4j.
 var sdkText = regexp.MustCompile(`\(Service: |\b(?:Error|Status) Code:|\boperation error \w|\bhttps response error\b|\bapi error \w|` +
 	`\bNoSuch[A-Z]\w*\b|\bAccessDenied\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)+(?:Exceeded|Fault|Denied|NotFound)\b|\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
-
-var clauseEnd = regexp.MustCompile(`(?:^|: |; )`)
 
 // sdkWords is a raw SDK or runtime clause in words, by its kind.
 func sdkWords(clause string) string {
@@ -180,21 +181,6 @@ func assumeWords(clause string) string {
 	return "SageMaker could not use " + role + " " + assumeTries + "; the stage owner can check that the role exists and trusts SageMaker"
 }
 
-// reword replaces, in a line of CEAP's own words, the clause that holds SDK or runtime text with that clause's kind
-// in words: "own-fit on sagemaker: Rate exceeded (Service: ...)" reads "own-fit on sagemaker: AWS asked CEAP to slow
-// down, so it can run again later". CEAP's words before the clause stay.
-func reword(s string) string {
-	loc := sdkText.FindStringIndex(s)
-	if loc == nil {
-		return s
-	}
-	start := 0
-	for _, m := range clauseEnd.FindAllStringIndex(s[:loc[0]], -1) {
-		start = m[1]
-	}
-	return s[:start] + sdkWords(s[start:])
-}
-
 // Scrub takes out of a line what only a log should hold: a clause of SDK or runtime error text (reworded by its kind),
 // SDK response dumps, ARNs, account ids, request ids, file paths, store keys and decoder errors, and the marks CEAP's
 // code writes. The rest of the line stays as written.
@@ -202,22 +188,12 @@ func Scrub(s string) string {
 	if strings.TrimSpace(s) == "" {
 		return s
 	}
-	if Dump(s) {
-		return dumpWords(strings.TrimSpace(s))
-	}
-	for again := true; again; {
-		again = false
-		for _, m := range ownedMarks {
-			if rest, ok := strings.CutPrefix(strings.TrimSpace(s), m); ok {
-				s, again = rest, true
-			}
-		}
-	}
-	for _, r := range scrubs[:1] {
+	s = leadingTrim(stripMarks(s))
+	for _, r := range scrubs[6:] {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
-	s = reword(s)
-	for _, r := range scrubs[1:] {
+	s = allowOwn(s)
+	for _, r := range scrubs[1:6] {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
 	s = tidyColons.ReplaceAllString(s, ": ")
@@ -225,36 +201,108 @@ func Scrub(s string) string {
 	return withSubject(strings.TrimSpace(s))
 }
 
-var (
-	leadingPunct = regexp.MustCompile(`^[^\p{L}\p{N}"'\x60]+`)
-	dumpStart    = regexp.MustCompile(`^\s*(?:[{\[]|map\[|&\{|\(\*?[\w.]+\)\(|[\w.]+\{\s*\w+:)`)
-	jsonKey      = regexp.MustCompile(`"[\w -]+"\s*:`)
-)
-
-// Dump says whether a line is not a sentence but data: a JSON object or list, a Go map or struct print, or a line
-// with four or more JSON keys in it. A dump is raw, whatever it holds.
-func Dump(s string) bool {
-	return dumpStart.MatchString(s) || len(jsonKey.FindAllStringIndex(s, 4)) >= 4
-}
-
-// dumpWords is a dump in words by the kind of error it holds, so data never reaches the owner as a line. CEAP's words
-// before a dump inside a line stay ("the job failed: <dump>" reads "the job failed: an error CEAP did not expect").
-func dumpWords(s string) string {
-	w := sdkWords(s)
-	if at := strings.IndexAny(s, "{["); at > 0 && !dumpStart.MatchString(s) {
-		lead := strings.TrimRight(s[:at], " :;,")
-		if Dump(lead) || lead == "" {
-			return strings.ToUpper(w[:1]) + w[1:]
+// stripMarks takes CEAP's marks off the front of a line, every time they repeat, before any other test.
+func stripMarks(s string) string {
+	s = strings.TrimSpace(s)
+	for again := true; again; {
+		again = false
+		for _, m := range ownedMarks {
+			if rest, ok := strings.CutPrefix(s, m); ok {
+				s, again = strings.TrimSpace(rest), true
+			}
 		}
-		return Scrub(lead) + ": " + w
 	}
-	return strings.ToUpper(w[:1]) + w[1:]
+	return s
 }
+
+// notOwn are the characters CEAP's own words never hold: they open data (a JSON object or list, a Go map or struct
+// print, a pointer print) or a shell or path form.
+var notOwn = regexp.MustCompile(`[{}\[\]&#$\\|~^]`)
+
+// ownClause says whether one clause is CEAP's own words: none of the characters data opens with, no SDK or runtime
+// error text, no JSON key.
+func ownClause(c string) bool {
+	c = placeholder.ReplaceAllString(c, "placeholder")
+	return !notOwn.MatchString(c) && !sdkText.MatchString(c) && !jsonKey.MatchString(c) && !runtimeForm.MatchString(c)
+}
+
+// runtimeForm is text a runtime or a shell writes and CEAP never does: a pointer or hex address, a Go type print
+// (errors.errorString), a process exit or signal, a panic or goroutine dump.
+var runtimeForm = regexp.MustCompile(`\b0x[0-9a-fA-F]+\b|\(\*[\w.]+\)|\b[a-z]\w*\.[a-z]\w*[A-Z]\w*\b|\bexit status -?\d+|\bCommand failed with exit code|\bsignal: \w+|\bpanic: |\bgoroutine \d+|\bcore dumped\b|\bKilled\b`)
+
+// placeholder is a template name CEAP writes in its own words ({{dataset}}), not data.
+var placeholder = regexp.MustCompile(`\{\{\w+\}\}`)
+
+// splitOut splits s on sep only where no bracket, brace or parenthesis is open, so the inside of a wrapped error
+// stays whole.
+func splitOut(s, sep string) []string {
+	var out []string
+	depth, from := 0, 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			depth = max(depth-1, 0)
+		}
+		if depth == 0 && strings.HasPrefix(s[i:], sep) {
+			out = append(out, s[from:i])
+			from = i + len(sep)
+			i += len(sep) - 1
+		}
+	}
+	return append(out, s[from:])
+}
+
+// allowOwn keeps only the words CEAP wrote. A line is sentences ("; ") of clauses (": "), as CEAP wraps one error in
+// another. In each sentence the clauses are kept up to the first that CEAP did not write; that clause and all after
+// it, whatever their shape, become CEAP's plain cause by kind. A sentence that opens on text CEAP did not write reads
+// as that cause when it is the first sentence and is dropped otherwise, and so are the sentences that only continue it
+// (splitOut keeps what a bracket or parenthesis holds in one piece).
+func allowOwn(s string) string {
+	var out []string
+	for i, sentence := range splitOut(s, "; ") {
+		clauses := splitOut(sentence, ": ")
+		kept := 0
+		for kept < len(clauses) && ownClause(clauses[kept]) {
+			kept++
+		}
+		if kept == len(clauses) {
+			out = append(out, sentence)
+			continue
+		}
+		words := sdkWords(strings.Join(clauses[kept:], ": "))
+		switch {
+		case kept > 0:
+			out = append(out, strings.Join(clauses[:kept], ": ")+": "+words)
+		case i == 0:
+			out = append(out, words)
+		}
+	}
+	return strings.Join(out, "; ")
+}
+
+var (
+	leadingPunct = regexp.MustCompile(`^[^\p{L}\p{N}]+`)
+	// quoted is a line that opens on a quoted value with its closing quote, as a field's reason names the value.
+	quoted  = regexp.MustCompile(`^(?:"[^"]+"|'[^']+'|` + "`[^`]+`" + `)\s`)
+	jsonKey = regexp.MustCompile(`"[\w -]+"\s*:`)
+)
 
 // withSubject keeps a plain subject on a scrubbed line: what the scrub left is never empty and never opens on
 // punctuation, so a line whose subject was all raw text still says something whole.
+// leadingTrim drops every non-word character at the start of a line, unless the line opens on a quoted value with its
+// closing quote ("nosuchflow" is not one of the values ...).
+func leadingTrim(s string) string {
+	s = strings.TrimSpace(s)
+	if quoted.MatchString(s) {
+		return s
+	}
+	return strings.TrimSpace(leadingPunct.ReplaceAllString(s, ""))
+}
+
 func withSubject(s string) string {
-	s = strings.TrimSpace(leadingPunct.ReplaceAllString(s, ""))
+	s = leadingTrim(s)
 	if s == "" {
 		return "the step could not finish; the stage's logs have the details"
 	}

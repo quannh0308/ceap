@@ -16,10 +16,13 @@ func TestThePageCheckFindsStockTextRawFormsAndAnUnflaggedLoss(t *testing.T) {
 		mr.BlockSend:    {State: mr.RunFailed},
 	}}
 	hits := strings.Join(mr.CheckRun(run), "\n")
-	for _, want := range []string{"train block passed with no result", "filter block's line shows a raw map", "measure block lost to its baseline"} {
+	for _, want := range []string{"train block passed with no result", "measure block lost to its baseline"} {
 		if !strings.Contains(hits, want) {
 			t.Errorf("missing %q in:\n%s", want, hits)
 		}
+	}
+	if _, line := mr.Shown(run.Blocks[mr.BlockFilter], "units"); strings.Contains(line, "map[") || strings.Contains(hits, "filter") {
+		t.Errorf("the page shows a raw map, or flags a line the read rule already words: %q\n%s", line, hits)
 	}
 	if strings.Contains(hits, "judge") || strings.Contains(hits, "send") {
 		t.Errorf("a plain line or a failed block is not a hit:\n%s", hits)

@@ -62,7 +62,6 @@ var moveWords = map[string]string{
 // Text words one block line for an owner: lag maps, table ids, person ids, reason and setting keys, rule names, ISO
 // times, money and long counts. Text is idempotent, so a line worded twice reads the same.
 func Text(s string) string {
-	s = Scrub(s)
 	s = ruleLine.ReplaceAllStringFunc(s, func(m string) string {
 		p := ruleLine.FindStringSubmatch(m)
 		lead := map[string]string{"rows match": "rows", "rows where": "rows", "do not meet": "fail the rule", "keeps rows where": "keeps rows"}[p[1]]
@@ -101,7 +100,7 @@ func Text(s string) string {
 		p := usdMills.FindStringSubmatch(m)
 		return cents(p[1]) + mills.ReplaceAllStringFunc(p[2], cents)
 	})
-	return dropRepeats(counts(s))
+	return Scrub(dropRepeats(counts(s)))
 }
 
 var mills = regexp.MustCompile(`\d+\.\d{3,}`)
