@@ -349,3 +349,11 @@ func TestADumpIsNeverAnOwnerLine(t *testing.T) {
 		t.Errorf("CEAP's sentence with a shape in it lost its words: %q", got)
 	}
 }
+
+func TestALineOpeningOnAnyNonWordCharacterGetsItsSubject(t *testing.T) {
+	for _, raw := range []string{"> the select block names no rule", "* the select block names no rule", "} the select block names no rule", "| the select block names no rule"} {
+		if got := plain.Scrub(raw); got != "the select block names no rule" {
+			t.Errorf("%q scrubbed to %q", raw, got)
+		}
+	}
+}
