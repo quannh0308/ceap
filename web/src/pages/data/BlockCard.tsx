@@ -46,12 +46,18 @@ function ApproveSend({ family, recipeId, view }: { family: string; recipeId: str
   );
 }
 
-function BlockTimes({ view, next, nextWords }: { view: BlockView; next?: Date; nextWords?: string }) {
+/** lastRunWords says when a block last ran, whether it was practice, and when a stopped run stopped. */
+function lastRunWords(view: BlockView): string {
   const last = view.run?.startedAt;
+  if (!last) return 'Not run yet';
   const ended = view.state === 'stopped' ? view.run?.endedAt : undefined;
+  return `Last run ${relative(last)}${view.run?.mode === 'practice' ? ', practice' : ''}${ended ? `, stopped ${relative(ended)}` : ''}`;
+}
+
+function BlockTimes({ view, next, nextWords }: { view: BlockView; next?: Date; nextWords?: string }) {
   return (
     <p className="block-times">
-      <span>{last ? `Last run ${relative(last)}${view.run?.mode === 'practice' ? ', practice' : ''}${ended ? `, stopped ${relative(ended)}` : ''}` : 'Not run yet'}</span>
+      <span>{lastRunWords(view)}</span>
       <span>{next ? `Next ${whenWords(next)}` : `Next: ${nextWords ?? 'when you start it'}`}</span>
     </p>
   );
