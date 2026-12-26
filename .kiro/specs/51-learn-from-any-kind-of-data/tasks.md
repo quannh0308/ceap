@@ -176,6 +176,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     link in the API and on the block card. Done when the tests pass and, on dev, a large family that fits completes
     after a sized export, a larger one is refused before start, and a real CEAP SageMaker job failure shows its cause
     and log link through the API and the web at 1280 and 390 px.
+  - Fix 3 (2026-12-26, done on dev at d5c8d294): the planner reads the label's class count from the target's own output (2 from positives and negatives, else 50 for a labelled run) and a run with no label (segment, forecast, anomaly, changes) has no class term and no `classes` hyperparameter; proven on dev by an online_retail_full plan with `classes` 2 and a tlc_2024_01 segment plan with none.
   - Takes over phase 0's `deep/` files.
   - _Requirements: 5.3, 6, 14.5, 14.7, 15_
 
