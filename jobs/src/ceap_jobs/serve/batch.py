@@ -607,8 +607,8 @@ def serve_network(ctx: Context, req: dict[str, Any], manifest: dict[str, Any]) -
         sm.delete_model(ModelName=name)
     if done["TransformJobStatus"] != "Completed":
         raise BlockError(
-            f"Batch Transform {name} ended {done['TransformJobStatus']}: "
-            + str(done.get("FailureReason", ""))
+            f"the Batch Transform job {name} did not complete; the job's logs have the reason",
+            f"{done['TransformJobStatus']}: {done.get('FailureReason', '')}",
         )
     out = read_bytes(ctx, f"{base}/out/rows.jsonl.out").decode()
     got = [json.loads(x) for x in out.splitlines() if x.strip()]

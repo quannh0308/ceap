@@ -85,9 +85,6 @@ func TestTheOldExpiryTextNeverPanicsAndReadsAsTodaysSentence(t *testing.T) {
 	}
 }
 
-// wordFuncs turn an error into CEAP's words; an error passed to one of them never reaches the owner as text.
-var wordFuncs = map[string]bool{"CauseWords": true, "Words": true, "callWords": true}
-
 // nameOf is the last name of a type or function expression.
 func nameOf(x ast.Expr) string {
 	switch v := x.(type) {
@@ -104,33 +101,92 @@ func errorNamed(name string) bool {
 	return l == "err" || l == "e" || l == "cause" || strings.HasSuffix(l, "err")
 }
 
-// errorText is an error's text in an expression: a call to Error() on anything but a CEAP sentinel (ErrX), or a value
-// named like an error, outside a call that turns it into CEAP's words.
-func errorText(e ast.Expr) bool {
+// locals is every value a function assigns to each local name, so a scan can follow error text held in a local.
+func locals(fn ast.Node) map[string][]ast.Expr {
+	out := map[string][]ast.Expr{}
+	bind := func(names []ast.Expr, values []ast.Expr) {
+		for i, l := range names {
+			if id, ok := l.(*ast.Ident); ok && i < len(values) {
+				out[id.Name] = append(out[id.Name], values[i])
+			}
+		}
+	}
+	ast.Inspect(fn, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.AssignStmt:
+			bind(v.Lhs, v.Rhs)
+		case *ast.ValueSpec:
+			names := make([]ast.Expr, len(v.Names))
+			for i, id := range v.Names {
+				names[i] = id
+			}
+			bind(names, v.Values)
+		}
+		return true
+	})
+	return out
+}
+
+// errorText is an error's text in an expression: a call to Error() on anything but a CEAP sentinel (ErrX), a value
+// named like an error, or a local assigned from either, outside a call that turns it into CEAP's words.
+func errorText(e ast.Expr, vars map[string][]ast.Expr, seen map[string]bool) bool {
 	found := false
 	ast.Inspect(e, func(n ast.Node) bool {
 		switch v := n.(type) {
 		case *ast.CallExpr:
-			return !wordFuncs[nameOf(v.Fun)]
+			found = found || nameOf(v.Fun) == "Error" && !strings.HasPrefix(nameOf(receiver(v.Fun)), "Err")
+			return formats(v.Fun)
 		case *ast.SelectorExpr:
 			found = found || v.Sel.Name == "Error" && !strings.HasPrefix(nameOf(v.X), "Err")
 		case *ast.Ident:
-			found = found || errorNamed(v.Name)
+			found = found || errorNamed(v.Name) || heldText(v.Name, vars, seen)
 		}
 		return !found
 	})
 	return found
 }
 
+// formats is whether a call builds its text from its arguments (fmt and strings), so error text in them reaches its
+// result; any other call returns its own value.
+func formats(fun ast.Expr) bool {
+	sel, ok := fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	pkg, _ := sel.X.(*ast.Ident)
+	return pkg != nil && (pkg.Name == "fmt" || pkg.Name == "strings")
+}
+
+func receiver(fun ast.Expr) ast.Expr {
+	if sel, ok := fun.(*ast.SelectorExpr); ok {
+		return sel.X
+	}
+	return nil
+}
+
+func heldText(name string, vars map[string][]ast.Expr, seen map[string]bool) bool {
+	if seen[name] {
+		return false
+	}
+	seen[name] = true
+	defer delete(seen, name)
+	for _, v := range vars[name] {
+		if errorText(v, vars, seen) {
+			return true
+		}
+	}
+	return false
+}
+
 var owners = map[string]bool{"BlockPermanent": true, "RunRefused": true, "Refusal": true, "BlockError": true}
 
 // literalLeak is an owner type's Words field that holds an error's text.
-func literalLeak(v *ast.CompositeLit) (ast.Node, bool) {
+func literalLeak(v *ast.CompositeLit, vars map[string][]ast.Expr) (ast.Node, bool) {
 	if !owners[nameOf(v.Type)] {
 		return nil, false
 	}
 	for _, el := range v.Elts {
-		if kv, ok := el.(*ast.KeyValueExpr); ok && fmt.Sprint(kv.Key) == "Words" && errorText(kv.Value) {
+		if kv, ok := el.(*ast.KeyValueExpr); ok && fmt.Sprint(kv.Key) == "Words" && errorText(kv.Value, vars, map[string]bool{}) {
 			return kv, true
 		}
 	}
@@ -138,36 +194,43 @@ func literalLeak(v *ast.CompositeLit) (ast.Node, bool) {
 }
 
 // refusalLeak is an endpoint refusal whose arguments hold an error's text.
-func refusalLeak(v *ast.CallExpr) (ast.Node, bool) {
+func refusalLeak(v *ast.CallExpr, vars map[string][]ast.Expr) (ast.Node, bool) {
 	if nameOf(v.Fun) != "refuse" {
 		return nil, false
 	}
 	for _, a := range v.Args {
-		if errorText(a) {
+		if errorText(a, vars, map[string]bool{}) {
 			return a, true
 		}
 	}
 	return nil, false
 }
 
-// leaks is where a file puts an error's text into owner words.
+// leaks is where a file puts an error's text into owner words, function by function so locals are followed.
 func leaks(fset *token.FileSet, path string, f *ast.File) []string {
 	var out []string
-	ast.Inspect(f, func(n ast.Node) bool {
-		var at ast.Node
-		var bad bool
-		switch v := n.(type) {
-		case *ast.CompositeLit:
-			at, bad = literalLeak(v)
-		case *ast.CallExpr:
-			at, bad = refusalLeak(v)
-			bad = bad && strings.Contains(path, "endpointcall")
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Body == nil {
+			continue
 		}
-		if bad {
-			out = append(out, fmt.Sprintf("%s puts an error's text into owner words", fset.Position(at.Pos())))
-		}
-		return true
-	})
+		vars := locals(fn)
+		ast.Inspect(fn, func(n ast.Node) bool {
+			var at ast.Node
+			var bad bool
+			switch v := n.(type) {
+			case *ast.CompositeLit:
+				at, bad = literalLeak(v, vars)
+			case *ast.CallExpr:
+				at, bad = refusalLeak(v, vars)
+				bad = bad && strings.Contains(path, "endpointcall")
+			}
+			if bad {
+				out = append(out, fmt.Sprintf("%s puts an error's text into owner words", fset.Position(at.Pos())))
+			}
+			return true
+		})
+	}
 	return out
 }
 

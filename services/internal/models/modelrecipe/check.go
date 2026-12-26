@@ -169,7 +169,7 @@ func (c *checker) checkCode(field, name string, b Block) {
 	switch {
 	case !slices.Contains(codeAllowed, name):
 		c.add(field+".source", "the %s block takes no code", name)
-	case name == BlockSend && (c.r.IsPersonUnit() || c.r.Unit.Kind == UnitOrder):
+	case name == BlockSend && c.r.NamesPeople():
 		c.add(field+".source", "a list that names people takes no code send")
 	case (name == BlockScore || name == BlockSelect) && c.r.Arms.Kind == ArmsProgram:
 		c.add(field+".source", "a program's arms can be worked out from public code, so it takes no code score or select")

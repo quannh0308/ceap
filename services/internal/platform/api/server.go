@@ -218,7 +218,7 @@ func NewHandler(g access.Guarded) http.Handler {
 		Inner() gen.StrictServerInterface
 	}); ok {
 		if srv, ok := inner.Inner().(*Server); ok {
-			middlewares = append(middlewares, srv.checkWrites, srv.markWrites)
+			middlewares = append(middlewares, srv.checkWrites, srv.markWrites, srv.checkRecipeFamily)
 		}
 	}
 	strict := gen.NewStrictHandlerWithOptions(g, middlewares, options)

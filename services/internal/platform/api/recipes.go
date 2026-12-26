@@ -950,6 +950,13 @@ func (s *Server) resume(ctx context.Context, d RecipeDeps, recipeID, flow, runID
 	return &out, err
 }
 
+// dropCause removes a failed block's cause from its output: the cause is the text under CEAP's words, for the logs.
+func dropCause(out map[string]any) {
+	if e, ok := out["error"].(map[string]any); ok {
+		delete(e, "cause")
+	}
+}
+
 func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBlockOutputRequestObject) (gen.GetRecipeBlockOutputResponseObject, error) {
 	d, err := s.recipes()
 	if err != nil || d.Outputs == nil {
@@ -975,6 +982,7 @@ func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBloc
 		if err := json.Unmarshal(raw, &out); err != nil {
 			return nil, err
 		}
+		dropCause(out)
 		OwnerWords(out)
 		return gen.GetRecipeBlockOutput200JSONResponse(out), nil
 	}

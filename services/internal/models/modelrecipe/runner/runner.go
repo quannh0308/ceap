@@ -257,6 +257,26 @@ func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
 	return resp, err
 }
 
+// markedWords is a failure's words as runs and blocks store them: a CEAP failure's marked words, or the mark and CEAP's
+// cause by kind for any other error.
+func markedWords(err error) string {
+	var p *BlockPermanent
+	if errors.As(err, &p) {
+		return p.Error()
+	}
+	return "permanent: " + CauseWords(err)
+}
+
+// logCause writes a block job's own failure cause, which its output keeps apart from its words, to the step's log
+// once, with the run, block and op.
+func logCause(ctx context.Context, req Request, e *BlockError) {
+	if e == nil || e.Cause == "" {
+		return
+	}
+	slog.ErrorContext(ctx, "recipe block job failed; the owner reads it in words", "recipe", req.Input.RecipeID, "run", req.Input.RunID,
+		"flow", req.Input.Flow, "block", req.Block, "op", req.Op, "error", e.Cause)
+}
+
 // logRaw writes, once per failed op, the full raw text of a block error whose owner words were scrubbed or chosen by
 // CEAP, with the run and block, so "the stage's logs have the details" is always true.
 func logRaw(ctx context.Context, req Request, err error) {

@@ -24,7 +24,13 @@ class Objects(Protocol):
 
 
 class BlockError(Exception):
-    pass
+    """CEAP's own words for a failed block, and apart from them the text under them (a service's
+    reply, an error's message): the cause goes to the envelope's cause and the job's log only."""
+
+    def __init__(self, words: str, cause: str = "") -> None:
+        super().__init__(words)
+        self.words = words
+        self.cause = cause
 
 
 @dataclass
@@ -120,7 +126,7 @@ def contract_name(block: str) -> str:
 
 
 def build_envelope(
-    ctx: Context, state: str, result: Result | None, error: str | None
+    ctx: Context, state: str, result: Result | None, error: str | None, cause: str = ""
 ) -> dict[str, Any]:
     r = result or Result("", {})
     started = datetime.fromtimestamp(ctx.started, UTC)
@@ -138,7 +144,9 @@ def build_envelope(
         "costUsd": r.cost,
         "state": state,
         "counts": {"in": r.counts[0], "out": r.counts[1], "rejected": r.counts[2]},
-        "error": {"kind": "permanent", "words": error} if error else None,
+        "error": ({"kind": "permanent", "words": error} | ({"cause": cause} if cause else {}))
+        if error
+        else None,
         "carry": dict(ctx.carry),
         "sentence": r.sentence or (error or ""),
         "data": r.data,
@@ -168,13 +176,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 UNEXPECTED = "the block job stopped on an error CEAP did not expect; the job's logs have it"
 
 
-def owner_words(e: BaseException) -> str:
-    """CEAP's words for a failed block: a BlockError's own words, else CEAP's unexpected-error
-    sentence. The raw text of any other error goes to the job's log, once, never into the words."""
+def owner_words(e: BaseException) -> tuple[str, str]:
+    """CEAP's words for a failed block and, apart, the cause: a BlockError's own words and cause,
+    else CEAP's unexpected-error sentence with the error's text as the cause."""
     if isinstance(e, BlockError):
-        return f"BlockError: {e}"[:2000]
-    print(json.dumps({"rawError": f"{type(e).__name__}: {e}"[:4000]}), flush=True)
-    return f"BlockError: {UNEXPECTED}"
+        return f"BlockError: {e.words}"[:2000], e.cause[:4000]
+    return f"BlockError: {UNEXPECTED}", f"{type(e).__name__}: {e}"[:4000]
 
 
 def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
@@ -184,7 +191,13 @@ def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
             raise BlockError(f"no recipe job code runs the {ctx.block} block")
         result = handler(ctx)
     except Exception as e:
-        out = build_envelope(ctx, "failed", None, owner_words(e))
+        words, cause = owner_words(e)
+        if cause:
+            print(
+                json.dumps({"rawError": cause, "run": ctx.flow["runId"], "block": ctx.block}),
+                flush=True,
+            )
+        out = build_envelope(ctx, "failed", None, words, cause)
         ctx.put(ctx.args.output_key, json.dumps(out, default=float).encode())
         raise
     out = build_envelope(ctx, "passed", result, None)

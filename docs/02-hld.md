@@ -1999,16 +1999,23 @@ Lane Q fills this.
   `TestEveryScrubbedBlockErrorIsLoggedRawFirst`, `TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock` and
   `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
   rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
-- **CEAP's words and the error under them travel apart.** A failure CEAP raises carries its sentence and the error
-  under it in separate fields: `runner.Stopped(words, err)` gives a `BlockPermanent` whose `Words` are CEAP's sentence
-  plus `CauseWords(err)` (a CEAP failure's own words, the text of a CEAP sentinel error such as `ErrOutputSchema`, or
-  CEAP's plain cause by kind), and whose `Cause` holds `err`'s text; a `RunRefused` does the same. Only `Words`, behind
-  the `permanent: ` mark, reach the run, the block and the owner; `logRaw` writes `Cause` to the step's log once. An
-  AWS access denial, in any wording, reads as the access sentence, marked or not. A Python block job keeps a
-  `BlockError`'s own words and turns any other exception into CEAP's unexpected-error sentence, printing its raw text
-  to the job's log once (`owner_words`); an app's error goes only to the log. `TestNoCallSitePutsAnErrorsTextIntoOwnerWords`
-  (Go) and `test_no_block_error_carries_an_exception_text` (Python) fail when any call site puts an error's text into
-  owner words. The allowlist below stays as the guard for rows stored before this rule.
+- **CEAP's words and the error under them travel apart.** A failure carries CEAP's sentence and the text under it in
+  separate fields, in Go and in Python. Go: `runner.Stopped(words, err)` gives a `BlockPermanent` whose `Words` are
+  CEAP's sentence plus `CauseWords(err)` (a CEAP failure's own words, the text of a CEAP sentinel error such as
+  `ErrOutputSchema`, or CEAP's plain cause by kind) and whose `Cause` is `err`'s text; a `RunRefused` carries the same
+  two. Python: `BlockError(words, cause)` keeps a service's reply (a Glue `ErrorMessage`, a Batch Transform
+  `FailureReason`, an app's error) in `cause`; `run_block` writes `error.words` and `error.cause` apart in the
+  envelope, its words are the only `sentence`, and any other exception becomes CEAP's unexpected-error sentence with its
+  text as the cause. Only the words, behind CEAP's mark, reach the run, the block and the owner: the block output
+  route drops `error.cause`. The cause goes to a log once, with the run and block: `logRaw` for a Go op, `logCause`
+  (with the op) when `collect` reads a job's failed output, and the job's own `rawError` line when a Python block job
+  raises, since then the flow ends without `collect`. An AWS access denial, in any wording, marked or not, reads as
+  the access sentence. Two scans fail when owner words hold text CEAP did not write:
+  `TestNoCallSitePutsAnErrorsTextIntoOwnerWords` (Go: a `Words` field or endpoint refusal built from an `Error()`
+  call, an error value, or a local assigned from either) and `test_no_block_error_words_hold_a_reply` (Python, by
+  structure: a `BlockError`'s words may hold string literals, names, counts and CEAP's stored files only, and any
+  call's result or a subscript or `.get()` of one fails it; two sites on the frozen Glue path are listed by line). The
+  allowlist below stays as the guard for rows stored before this rule.
 - **Owner words are an allowlist.** `plain.Scrub` (and so `plain.Text`, `plain.Failure` and every reply's owner
   fields) keeps only words CEAP wrote. It first strips CEAP's marks (`permanent: `, `BlockError: `, `refused: `), then
   every non-word character at the start, then turns store keys, decoder text and stored file names into CEAP's words.

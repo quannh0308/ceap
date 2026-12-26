@@ -31,9 +31,12 @@ type Output struct {
 	RejectedBy map[string]int64 `json:"-"`
 }
 
+// BlockError is a failed block's error in its output: CEAP's words, and apart from them the cause, the text under
+// the words, which only the step's log shows.
 type BlockError struct {
 	Kind  string `json:"kind"`
 	Words string `json:"words"`
+	Cause string `json:"cause,omitempty"`
 }
 
 type Envelope struct {
@@ -275,6 +278,7 @@ func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return Response{}, &BlockPermanent{Words: "the block job's output is not JSON", Cause: err.Error()}
 	}
+	logCause(ctx, req, env.Error)
 	h, _ := r.handler(req.Block)
 	return r.settle(ctx, req, env, raw, nil, ranBy(h, rec))
 }
@@ -307,7 +311,7 @@ func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started 
 	if errors.As(err, &t) {
 		return t
 	}
-	words := err.Error()
+	words := markedWords(err)
 	if bi != nil {
 		env := r.envelope(bi, Output{State: mr.RunFailed}, started)
 		env.Error = &BlockError{Kind: "permanent", Words: words}

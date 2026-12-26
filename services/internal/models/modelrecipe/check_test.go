@@ -2,6 +2,7 @@ package modelrecipe
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -111,6 +112,14 @@ func withBlock(r Recipe, name string, b Block) Recipe {
 	blocks[name] = b
 	r.Blocks = blocks
 	return r
+}
+
+func TestARowListThatNamesPeopleTakesNoCodeSendOnSave(t *testing.T) {
+	r := withBlock(loadRecipe(t, "retail-repeat-buyers"), BlockSend, Block{Source: SourceCode, Version: 1, App: &AppRef{App: "my-send", SHA256: strings.Repeat("a", 64)}})
+	r.Unit.Kind = UnitRow
+	if got := fmt.Sprint(Check(r, retailFacts())); !strings.Contains(got, "takes no code send") {
+		t.Errorf("a row recipe with a code send saved: %s", got)
+	}
 }
 
 func TestSourceRules(t *testing.T) {

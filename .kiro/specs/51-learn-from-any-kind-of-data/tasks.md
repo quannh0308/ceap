@@ -253,8 +253,11 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
   check share `modelrecipe.RunProblems`; every save stores its block versions; a column label with no time column or a
   block on a data version that is not current is refused on save in words; stored recipes that cannot run show why;
   an S3 access denial reads as an access problem; every column a block names is checked against the profile for
-  its table and type, every required setting at any depth, and only words CEAP wrote reach the owner: any other job error reads as an unexpected error of its step, on runs,
-  candidate rows, cards, judge sentences and save problems)
+  its table and type, every required setting at any depth, and a code send on a list that names people (person,
+  order or row units) is refused on save; only words CEAP wrote reach the owner: in Go and Python a failure keeps
+  CEAP's words and the error under them in separate fields, the error goes to a log once, an access denial reads as
+  the access sentence, and two scans fail any call site that puts an error's or a reply's text into owner words; every
+  /recipes/{rid} route answers only inside the recipe's family list)
   - _Requirements: 15_
 
 - [x] 51 recipe filer. CEAP proposes recipe version 1 for every understood family with no recipe, from its own

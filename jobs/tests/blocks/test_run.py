@@ -98,64 +98,33 @@ def test_a_raw_error_reaches_only_the_job_log(raw: str, capsys: pytest.CaptureFi
     with pytest.raises(RuntimeError):
         run.run_block(ctx, {"train": train})
     stored = json.loads(s3.objects["executions/run-1/train/output.json"])
-    owner = json.dumps([stored["error"], stored["sentence"]])
+    owner = json.dumps([stored["error"]["words"], stored["sentence"]])
     assert raw.split()[0] not in owner and "RuntimeError" not in owner
-    assert stored["error"]["words"] == f"BlockError: {run.UNEXPECTED}"
-    logged = [json.loads(line).get("rawError", "") for line in capsys.readouterr().out.splitlines()]
+    assert stored["error"]["words"] == stored["sentence"] == f"BlockError: {run.UNEXPECTED}"
+    assert stored["error"]["cause"] == f"RuntimeError: {raw}"
+    out = capsys.readouterr().out.splitlines()
+    logged = [json.loads(line).get("rawError", "") for line in out]
     assert sum(raw in line for line in logged) == 1
 
 
 def test_a_block_errors_own_words_stay() -> None:
-    assert (
-        run.owner_words(run.BlockError("the export has no rows"))
-        == "BlockError: the export has no rows"
-    )
+    own = run.owner_words(run.BlockError("the export has no rows"))
+    assert own == ("BlockError: the export has no rows", "")
+    reply = "Unable to locate credentials; dial tcp 172.31.4.9:5439: connect: connection refused"
+    words, cause = run.owner_words(run.BlockError("the block app job did not succeed", reply))
+    assert reply not in words and cause == reply
 
 
-OWN_ERRORS = ("TrainError", "CandidateError", "BlockError")
+# The frozen Glue path (scripts/check-glue-frozen.sh) holds two BlockError sites whose words are
+# CEAP's own refusal: the rank job's manifest check and the train learner's refusal reason.
+FROZEN = {"blocks/rank.py:52", "blocks/train.py:126"}
 
 
-def caught_own(handler: object) -> bool:
-    import ast
-
-    t = getattr(handler, "type", None)
-    names = t.elts if isinstance(t, ast.Tuple) else [t]
-    return all(
-        getattr(n, "attr", getattr(n, "id", "")) in OWN_ERRORS for n in names if n is not None
-    )
-
-
-def test_no_block_error_carries_an_exception_text() -> None:
-    import ast
+def test_no_block_error_words_hold_a_reply() -> None:
     import pathlib
 
+    from tests.blocks.words_scan import scan
+
     src = pathlib.Path(run.__file__).parents[1]
-    bad = []
-    for path in src.rglob("*.py"):
-        tree = ast.parse(path.read_text())
-        own = {
-            id(n)
-            for h in ast.walk(tree)
-            if isinstance(h, ast.ExceptHandler) and caught_own(h)
-            for n in ast.walk(h)
-        }
-        for node in ast.walk(tree):
-            if id(node) in own or not isinstance(node, ast.Call):
-                continue
-            if getattr(node.func, "id", getattr(node.func, "attr", "")) not in (
-                "BlockError",
-                "CandidateError",
-            ):
-                continue
-            nodes = [n for a in node.args for n in ast.walk(a)]
-            via = {id(n.value) for n in nodes if isinstance(n, ast.Attribute)}
-            for arg in nodes:
-                named = (
-                    isinstance(arg, ast.Name)
-                    and arg.id in ("e", "err", "exc", "error")
-                    and id(arg) not in via
-                )
-                keyed = isinstance(arg, ast.Constant) and arg.value == "error"
-                if named or keyed:
-                    bad.append(f"{path}:{node.lineno}")
-    assert not bad, f"a block error carries an exception's text: {bad}"
+    bad = [f for f in scan(src) if f.split(": ")[0] not in FROZEN]
+    assert not bad, f"a BlockError's words hold text CEAP did not write: {bad}"
